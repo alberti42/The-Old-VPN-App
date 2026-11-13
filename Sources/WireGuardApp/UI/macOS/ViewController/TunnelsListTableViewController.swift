@@ -129,7 +129,8 @@ class TunnelsListTableViewController: NSViewController {
         ])
 
         NSLayoutConstraint.activate([
-            containerView.widthAnchor.constraint(equalToConstant: 180),
+            containerView.widthAnchor.constraint(greaterThanOrEqualToConstant: 150),
+            containerView.widthAnchor.constraint(lessThanOrEqualToConstant: 500),
             containerView.heightAnchor.constraint(greaterThanOrEqualToConstant: 120)
         ])
 

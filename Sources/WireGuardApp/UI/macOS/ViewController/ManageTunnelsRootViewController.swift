@@ -41,21 +41,49 @@ class ManageTunnelsRootViewController: NSViewController {
         let tunnelsListView = tunnelsListVC!.view
 
         addChild(tunnelsListVC!)
-        view.addSubview(tunnelsListView)
-        view.addSubview(tunnelDetailContainerView)
 
-        tunnelsListView.translatesAutoresizingMaskIntoConstraints = false
+        // The tunnels list and the detail view are separated by a draggable
+        // divider, so that long tunnel names can be shown in full. The list
+        // keeps its width when the window is resized, and the chosen width is
+        // remembered across launches.
+        let detailWrapperView = NSView()
+        detailWrapperView.addSubview(tunnelDetailContainerView)
         tunnelDetailContainerView.translatesAutoresizingMaskIntoConstraints = false
-
         NSLayoutConstraint.activate([
-            tunnelsListView.topAnchor.constraint(equalTo: container.topAnchor),
-            tunnelsListView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            tunnelsListView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            tunnelDetailContainerView.topAnchor.constraint(equalTo: container.topAnchor),
-            tunnelDetailContainerView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            tunnelDetailContainerView.leadingAnchor.constraint(equalTo: tunnelsListView.trailingAnchor, constant: centralSpacing),
-            tunnelDetailContainerView.trailingAnchor.constraint(equalTo: container.trailingAnchor)
+            tunnelDetailContainerView.topAnchor.constraint(equalTo: detailWrapperView.topAnchor),
+            tunnelDetailContainerView.bottomAnchor.constraint(equalTo: detailWrapperView.bottomAnchor),
+            tunnelDetailContainerView.leadingAnchor.constraint(equalTo: detailWrapperView.leadingAnchor, constant: centralSpacing),
+            tunnelDetailContainerView.trailingAnchor.constraint(equalTo: detailWrapperView.trailingAnchor),
+            detailWrapperView.widthAnchor.constraint(greaterThanOrEqualToConstant: 320)
         ])
+
+        let splitView = NSSplitView()
+        splitView.isVertical = true
+        splitView.dividerStyle = .thin
+        splitView.addArrangedSubview(tunnelsListView)
+        splitView.addArrangedSubview(detailWrapperView)
+        splitView.setHoldingPriority(NSLayoutConstraint.Priority(260), forSubviewAt: 0)
+        splitView.setHoldingPriority(NSLayoutConstraint.Priority(250), forSubviewAt: 1)
+        view.addSubview(splitView)
+
+        splitView.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            splitView.topAnchor.constraint(equalTo: container.topAnchor),
+            splitView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            splitView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            splitView.trailingAnchor.constraint(equalTo: container.trailingAnchor)
+        ])
+
+        // Set the initial width of the list only the first time, and let
+        // autosaveName restore the user's chosen width afterwards.
+        splitView.autosaveName = "ManageTunnelsSplitView"
+        let initialPositionKey = "ManageTunnelsSplitViewInitialPositionSet"
+        if !UserDefaults.standard.bool(forKey: initialPositionKey) {
+            UserDefaults.standard.set(true, forKey: initialPositionKey)
+            DispatchQueue.main.async {
+                splitView.setPosition(180, ofDividerAt: 0)
+            }
+        }
     }
 
     private func setTunnelDetailContentVC(_ contentVC: NSViewController) {
