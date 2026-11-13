@@ -420,3 +420,13 @@
 "macConfirmAndQuitInfoWithActiveTunnel (%@)" = "Si cierras el gestor de túneles, WireGuard seguirá disponible desde el icono de la barra de menús.\n\nTen en cuenta que si sales completamente de WireGuard, el túnel activo ('%@') seguirá activo hasta que lo desactives desde esta aplicación o desde el panel Red de Ajustes del Sistema.";
 "macAppStoreUpdatingAlertInfoWithOnDemand (%@)" = "Desactiva el modo bajo demanda del túnel ‘%@’, desactívalo y continúa con la actualización en la App Store.";
 "macAppStoreUpdatingAlertInfoWithoutOnDemand (%@)" = "Desactiva el túnel ‘%@’ y continúa con la actualización en la App Store.";
+
+
+// Language menu
+
+"macMenuLanguage" = "Idioma";
+"macMenuLanguageSystem" = "Predeterminado del sistema";
+"macAlertLanguageChangedTitle" = "Idioma cambiado";
+"macAlertLanguageChangedInfo" = "Hay que reiniciar WireGuard para usar el nuevo idioma. Los túneles activos seguirán conectados.";
+"macAlertLanguageRelaunchNow" = "Reiniciar ahora";
+"macAlertLanguageRelaunchLater" = "Más tarde";
