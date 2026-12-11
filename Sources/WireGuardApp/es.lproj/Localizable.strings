@@ -57,6 +57,7 @@
 "macToggleStatusButtonActivate" = "Activar";
 "macToggleStatusButtonActivating" = "Activando…";
 "macToggleStatusButtonDeactivate" = "Desactivar";
+"macToggleStatusButtonDeactivateAll" = "Desactivar todos";
 "macToggleStatusButtonDeactivating" = "Desactivando…";
 "macToggleStatusButtonReasserting" = "Reactivando…";
 "macToggleStatusButtonRestarting" = "Reiniciando…";
@@ -85,6 +86,11 @@
 "tunnelPeerTxBytes" = "Datos enviados";
 "tunnelPeerLastHandshakeTime" = "Último saludo de manos";
 "tunnelPeerExcludePrivateIPs" = "Excluir direcciones privadas";
+"tunnelSectionTitleSplitDNS" = "DNS";
+"tunnelEditSplitDNS" = "DNS dividido";
+"tunnelEditSplitDNSTooltip" = "Usar los servidores DNS del túnel solo para sus dominios de búsqueda, en lugar de para todas las consultas del sistema.";
+"alertSplitDNSRequiresSearchDomainsTitle" = "El DNS dividido requiere servidores DNS y dominios de búsqueda";
+"alertSplitDNSRequiresSearchDomainsMessage" = "Para usar el DNS dividido, indica en la entrada DNS del túnel tanto los servidores DNS como los dominios que se resolverán a través de ellos, p. ej.: 'DNS = 10.0.0.53, corp.example.com'";
 
 "tunnelSectionTitleOnDemand" = "Activación bajo demanda";
 
@@ -265,6 +271,22 @@
 "macMenuImportTunnels" = "Importar túnel(es) desde archivo";
 "macMenuViewLog" = "Ver registro";
 "macMenuAbout" = "Acerca de The Old VPN App";
+"macMenuCheckForUpdates" = "Buscar actualizaciones…";
+"macMenuUpdateAvailable (%@)" = "Actualización a %@ disponible…";
+"macMenuNotifyOnNewUpdates" = "Avisar de nuevas actualizaciones";
+"macUpdateReminderTitle" = "Antes de instalar, tómate tu tiempo.";
+"macUpdateReminderReview" = "Revisa los cambios tú mismo o pide a un agente de IA que revise su seguridad:";
+"macUpdateReminderCommitsLink" = "todos los commits de esta actualización, en GitHub";
+"macUpdateReminderCommitTitles" = "Los títulos de los commits siguen Conventional Commits: feat y fix cambian el código; docs, solo la documentación.";
+"macUpdateReminderShare" = "Si revisas esta actualización, tú solo o con un agente de IA, otros usuarios pueden aprovecharlo: escribe tu revisión en un";
+"macUpdateReminderGistLink" = "gist propio";
+"macUpdateReminderShareAnd" = "y enlázalo en una";
+"macUpdateReminderIssueLink" = "issue de revisión";
+"macUpdateReminderThanks" = "¡Gracias!";
+"macUpdateReminderManual" = "Para instalarla desde GitHub, pulsa Recordármelo más tarde, sal de la aplicación y descárgala desde la";
+"macUpdateReminderReleaseLink" = "página de la versión";
+"macUpdateReminderVerify" = "Con gh puedes comprobar que la aplicación descargada es la compilada a partir del código de este repositorio:";
+"macUpdateReminderVerifyLink" = "Verificar una descarga";
 "macMenuQuit" = "Salir de The Old VPN App";
 
 "macMenuHideApp" = "Ocultar The Old VPN App";
@@ -316,6 +338,7 @@
 // Mac status display
 
 "macStatus (%@)" = "Estado: %@";
+"macStatusMultipleTunnels (%d)" = "%d túneles";
 
 // Mac editing config
 
@@ -407,6 +430,7 @@
 "macMenuNetworks (%@)" = "Redes: %@";
 "macFieldKey (%@)" = "%@:";
 "macAlertDuplicateName (%@)" = "Ya existe otro túnel con el nombre ‘%@’.";
+"macAlertCannotReadConfigTitle" = "No se puede leer la configuración";
 "macAlertInvalidLine (%@)" = "Línea no válida: ‘%@’.";
 "macAlertListenPortInvalid (%@)" = "El puerto de escucha ‘%@’ no es válido.";
 "macAlertAddressInvalid (%@)" = "La dirección ‘%@’ no es válida.";
@@ -418,8 +442,11 @@
 "macAppVersion (%@)" = "Versión de la app: %@";
 "macGoBackendVersion (%@)" = "Versión del backend Go: %@";
 "macConfirmAndQuitInfoWithActiveTunnel (%@)" = "Si cierras el gestor de túneles, WireGuard seguirá disponible desde el icono de la barra de menús.\n\nTen en cuenta que si sales completamente de WireGuard, el túnel activo ('%@') seguirá activo hasta que lo desactives desde esta aplicación o desde el panel Red de Ajustes del Sistema.";
+"macConfirmAndQuitInfoWithMultipleActiveTunnels (%@)" = "Si cierras el gestor de túneles, WireGuard seguirá disponible desde el icono de la barra de menús.\n\nTen en cuenta que si sales completamente de WireGuard, los túneles activos ('%@') seguirán activos hasta que los desactives desde esta aplicación o desde el panel Red de Ajustes del Sistema.";
 "macAppStoreUpdatingAlertInfoWithOnDemand (%@)" = "Desactiva el modo bajo demanda del túnel ‘%@’, desactívalo y continúa con la actualización en la App Store.";
 "macAppStoreUpdatingAlertInfoWithoutOnDemand (%@)" = "Desactiva el túnel ‘%@’ y continúa con la actualización en la App Store.";
+"macAppStoreUpdatingAlertInfoWithOnDemandMultiple (%@)" = "Desactiva el modo bajo demanda de los túneles ‘%@’, desactiva todos los túneles activos y continúa con la actualización en la App Store.";
+"macAppStoreUpdatingAlertInfoWithoutOnDemandMultiple (%@)" = "Desactiva los túneles ‘%@’ y continúa con la actualización en la App Store.";
 
 
 // Language menu
