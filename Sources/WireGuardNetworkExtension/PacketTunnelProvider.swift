@@ -48,6 +48,13 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         }
     }()
 
+    #if os(macOS)
+    // A provider that is never deallocated keeps its utun device open.
+    deinit {
+        wg_log(.default, staticMessage: "Packet tunnel provider deallocated")
+    }
+    #endif
+
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         let activationAttemptId = options?["activationAttemptId"] as? String
         #if os(macOS)
@@ -60,7 +67,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         FileManager.makeExtensionLogReadable()
         #endif
 
-        wg_log(.info, message: "Starting tunnel from the " + (activationAttemptId == nil ? "OS directly, rather than the app" : "app"))
+        wg_log(.default, message: "Starting tunnel from the " + (activationAttemptId == nil ? "OS directly, rather than the app" : "app"))
 
         #if os(macOS)
         registerStartedTunnel()
@@ -81,7 +88,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
             guard let adapterError = adapterError else {
                 let interfaceName = self.adapter.interfaceName ?? "unknown"
 
-                wg_log(.info, message: "Tunnel interface is \(interfaceName)")
+                wg_log(.default, message: "Tunnel interface is \(interfaceName)")
 
                 completionHandler(nil)
                 return
@@ -122,7 +129,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
-        wg_log(.info, staticMessage: "Stopping tunnel")
+        wg_log(.default, staticMessage: "Stopping tunnel")
 
         adapter.stop { error in
             ErrorNotifier.removeLastErrorFile()
@@ -211,6 +218,9 @@ extension WireGuardLogLevel {
             return .debug
         case .error:
             return .error
+        case .notice:
+            // macOS writes this level to disk; it does not keep .debug.
+            return .default
         }
     }
 }
