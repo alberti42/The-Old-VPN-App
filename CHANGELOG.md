@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - A tunnel no longer stays connected without carrying traffic after the extension had run for several sessions: the extension no longer skips the utun device of a session because an earlier session left a claim on the same descriptor number.
+- A tunnel stops within 15 seconds after a network change. The extension resolves the endpoint hostnames after a network change without delaying a stop. If a stop takes longer than 15 seconds, the extension reports the tunnel as stopped and, if no other tunnel is active, exits, which closes the utun devices of earlier sessions. A tunnel stopped while it is starting gives up its start once the endpoint hostname is resolved.
+- The tunnel log keeps the lines of the Go bridge when one of several running tunnels stops. Until now, they were missing until the next tunnel started.
 
 ## [2.1.0-beta.1] - 2026-12-06
 
