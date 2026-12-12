@@ -69,14 +69,21 @@ public class WireGuardAdapter {
     private static let endpointResetDelay: DispatchTimeInterval = .seconds(2)
     #endif
 
-    /// Tunnel device file descriptors claimed by the adapters in this process.
+    /// Utun devices claimed by the adapters in this process, by interface name,
+    /// with the descriptor each adapter claimed.
     /// When multiple tunnels run in a single extension process, each adapter
     /// must attach to its own utun device rather than to the first one found.
-    private static var claimedTunnelFileDescriptors = Set<Int32>()
-    private static let claimedTunnelFileDescriptorsLock = NSLock()
+    /// A claim is keyed by interface name, not by descriptor number: the
+    /// number of a closed descriptor is given to the next socket the process
+    /// opens, which can be the utun device of a later session.
+    private static var claimedTunnelDevices = [String: Int32]()
+    private static let claimedTunnelDevicesLock = NSLock()
 
     /// The utun file descriptor claimed by this adapter, if any.
     private var claimedTunnelFileDescriptor: Int32?
+
+    /// The interface name of the utun device claimed by this adapter, if any.
+    private var claimedTunnelInterfaceName: String?
 
     /// Tunnel device file descriptor.
     private var tunnelFileDescriptor: Int32? {
@@ -120,10 +127,6 @@ public class WireGuardAdapter {
         return fileDescriptors
     }
 
-    /// Claim the utun device belonging to this adapter's tunnel.
-    /// By the time the backend is started, `setTunnelNetworkSettings` has
-    /// already assigned this tunnel's addresses to its utun device, so among
-    /// the unclaimed devices prefer the one carrying one of our addresses.
     /// The descriptor backing this session's `packetFlow`, or nil if it cannot be read.
     /// It is read through the private properties `socket` and `fileDescriptor`;
     /// each is checked with `responds(to:)` first, because KVC on a missing key
@@ -140,40 +143,64 @@ public class WireGuardAdapter {
         return fd
     }
 
+    /// Claim the utun device belonging to this adapter's tunnel.
+    /// By the time the backend is started, `setTunnelNetworkSettings` has
+    /// already assigned this tunnel's addresses to its utun device, so among
+    /// the unclaimed devices prefer the one carrying one of our addresses.
     private func claimTunnelFileDescriptor(for tunnelConfiguration: TunnelConfiguration) -> Int32? {
         if let claimedTunnelFileDescriptor = claimedTunnelFileDescriptor {
             return claimedTunnelFileDescriptor
         }
-        Self.claimedTunnelFileDescriptorsLock.lock()
-        defer { Self.claimedTunnelFileDescriptorsLock.unlock() }
-        let candidates = utunFileDescriptors.filter { !Self.claimedTunnelFileDescriptors.contains($0) }
+        Self.claimedTunnelDevicesLock.lock()
+        defer { Self.claimedTunnelDevicesLock.unlock() }
+        // Drop the claims whose descriptor no longer belongs to the claimed
+        // device: the adapter that made them never released them, and the
+        // descriptor was closed, or now belongs to another socket.
+        Self.claimedTunnelDevices = Self.claimedTunnelDevices.filter { interfaceName, fd in
+            Self.interfaceName(forTunnelFileDescriptor: fd) == interfaceName
+        }
+        // Every utun descriptor of the process with its interface name. Several
+        // descriptors can name one device: wireguard-go runs on a dup of the
+        // claimed descriptor.
+        let devices: [(fd: Int32, interfaceName: String)] = utunFileDescriptors.compactMap { fd in
+            Self.interfaceName(forTunnelFileDescriptor: fd).map { (fd: fd, interfaceName: $0) }
+        }
+        let candidates = devices.filter { Self.claimedTunnelDevices[$0.interfaceName] == nil }
         // The descriptor of this session's packetFlow is this tunnel's utun
-        // device without ambiguity. It matters in a system extension, whose
-        // process outlives tunnel sessions: a descriptor leaked by an earlier
-        // session stays open, and may carry the same addresses as this one.
-        let ownFileDescriptor = packetFlowFileDescriptor.flatMap { candidates.contains($0) ? $0 : nil }
+        // device without ambiguity, whatever the claims say. It matters in a
+        // system extension, whose process outlives tunnel sessions: a
+        // descriptor leaked by an earlier session stays open, and may carry
+        // the same addresses as this one.
+        let packetFlowFD = packetFlowFileDescriptor
+        let own = devices.first { $0.fd == packetFlowFD }
         // Otherwise, the device carrying one of this tunnel's addresses; among
         // several, the highest descriptor, opened last, so not a leaked one.
-        let matching = candidates.last { fd in
-            guard let interfaceName = Self.interfaceName(forTunnelFileDescriptor: fd) else { return false }
-            return Self.interface(interfaceName, hasAnyAddressOf: tunnelConfiguration.interface.addresses)
+        let matching = candidates.last { device in
+            Self.interface(device.interfaceName, hasAnyAddressOf: tunnelConfiguration.interface.addresses)
         }
-        guard let fileDescriptor = ownFileDescriptor ?? matching ?? candidates.last else { return nil }
-        let source = ownFileDescriptor != nil ? "packetFlow" : (matching != nil ? "address match" : "last utun found")
-        logHandler(.verbose, "Tunnel device: descriptor \(fileDescriptor) from \(source), of \(candidates.count) unclaimed")
-        Self.claimedTunnelFileDescriptors.insert(fileDescriptor)
-        claimedTunnelFileDescriptor = fileDescriptor
-        return fileDescriptor
+        let claimed = Self.claimedTunnelDevices.keys.sorted().joined(separator: ", ")
+        guard let device = own ?? matching ?? candidates.last else {
+            logHandler(.error, "Tunnel device: none found; packetFlow descriptor \(packetFlowFD.map { String($0) } ?? "unreadable"), \(devices.count) utun descriptors, claimed [\(claimed)]")
+            return nil
+        }
+        let source = own != nil ? "packetFlow" : (matching != nil ? "address match" : "last utun found")
+        logHandler(.verbose, "Tunnel device: \(device.interfaceName), descriptor \(device.fd) from \(source); packetFlow descriptor \(packetFlowFD.map { String($0) } ?? "unreadable"), \(candidates.count) of \(devices.count) utun descriptors unclaimed, claimed [\(claimed)]")
+        Self.claimedTunnelDevices[device.interfaceName] = device.fd
+        claimedTunnelFileDescriptor = device.fd
+        claimedTunnelInterfaceName = device.interfaceName
+        return device.fd
     }
 
     /// Release the utun device claimed by this adapter.
     private func releaseTunnelFileDescriptor() {
-        Self.claimedTunnelFileDescriptorsLock.lock()
-        defer { Self.claimedTunnelFileDescriptorsLock.unlock() }
-        if let fileDescriptor = claimedTunnelFileDescriptor {
-            Self.claimedTunnelFileDescriptors.remove(fileDescriptor)
-            claimedTunnelFileDescriptor = nil
+        Self.claimedTunnelDevicesLock.lock()
+        defer { Self.claimedTunnelDevicesLock.unlock() }
+        if let fileDescriptor = claimedTunnelFileDescriptor, let interfaceName = claimedTunnelInterfaceName,
+           Self.claimedTunnelDevices[interfaceName] == fileDescriptor {
+            Self.claimedTunnelDevices.removeValue(forKey: interfaceName)
         }
+        claimedTunnelFileDescriptor = nil
+        claimedTunnelInterfaceName = nil
     }
 
     /// Returns true if the network interface carries at least one of the given addresses.
