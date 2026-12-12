@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A tunnel no longer stays connected without carrying traffic after the extension had run for several sessions: the extension no longer skips the utun device of a session because an earlier session left a claim on the same descriptor number.
+
 ## [2.1.0-beta.1] - 2026-12-06
 
 ### Added
