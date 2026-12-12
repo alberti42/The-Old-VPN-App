@@ -16,6 +16,9 @@ public enum WireGuardAdapterError: Error {
     /// Failure to perform an operation in such state.
     case invalidState
 
+    /// The tunnel was stopped before it finished starting.
+    case stoppedWhileStarting
+
     /// Failure to resolve endpoints.
     case dnsResolution([DNSResolutionError])
 
@@ -56,6 +59,12 @@ public class WireGuardAdapter {
     /// Adapter state.
     private var state: State = .stopped
 
+    /// Whether `stop()` was called since the last `start()`. A start occupies
+    /// `workQueue` while it resolves the endpoints, so `stop()` sets this flag
+    /// before it waits for the queue, and the start gives up when it sees it.
+    private var stopRequested = false
+    private let stopRequestedLock = NSLock()
+
     /// Whether the tunnel's DNS servers should be used only for the tunnel's
     /// DNS search domains rather than for all queries on the system.
     private var isSplitDNSEnabled = false
@@ -63,6 +72,16 @@ public class WireGuardAdapter {
     #if os(macOS)
     /// Pending endpoint reset after a network change.
     private var endpointResetWorkItem: DispatchWorkItem?
+
+    /// Number of the latest endpoint reset; a resolution that finishes after
+    /// a later reset was scheduled is discarded.
+    private var endpointResetGeneration = 0
+
+    /// Serial queue for the DNS resolution of an endpoint reset. The
+    /// resolution runs here, not on `workQueue`: getaddrinfo can block for
+    /// longer than the 20 seconds macOS allows `stop()`, which runs on
+    /// `workQueue`.
+    private let endpointResolutionQueue = DispatchQueue(label: "WireGuardAdapterEndpointResolutionQueue")
 
     /// Delay before resetting endpoints after a network change, so that a
     /// burst of path updates results in a single reset.
@@ -342,6 +361,7 @@ public class WireGuardAdapter {
     ///     tunnel's DNS search domains rather than for all queries.
     ///   - completionHandler: completion handler.
     public func start(tunnelConfiguration: TunnelConfiguration, isSplitDNSEnabled: Bool = false, completionHandler: @escaping (WireGuardAdapterError?) -> Void) {
+        setStopRequested(false)
         workQueue.async {
             guard case .stopped = self.state else {
                 completionHandler(.invalidState)
@@ -358,7 +378,9 @@ public class WireGuardAdapter {
 
             do {
                 let settingsGenerator = try self.makeSettingsGenerator(with: tunnelConfiguration)
+                try self.checkStopNotRequested()
                 try self.setNetworkSettings(settingsGenerator.generateNetworkSettings())
+                try self.checkStopNotRequested()
 
                 let (wgConfig, resolutionResults) = settingsGenerator.uapiConfiguration()
                 self.logEndpointResolutionResults(resolutionResults)
@@ -371,7 +393,8 @@ public class WireGuardAdapter {
                 completionHandler(nil)
             } catch let error as WireGuardAdapterError {
                 networkMonitor.cancel()
-                completionHandler(error)
+                // The user stopped the tunnel: do not report an error of its start.
+                completionHandler(self.isStopRequested ? .stoppedWhileStarting : error)
             } catch {
                 fatalError()
             }
@@ -385,6 +408,7 @@ public class WireGuardAdapter {
         // wgTurnOff: macOS gives the extension 20 seconds to stop a tunnel.
         let calledAt = DispatchTime.now()
         logHandler(.notice, "Adapter stop: called")
+        setStopRequested(true)
         workQueue.async {
             self.logHandler(.notice, "Adapter stop: running on the work queue after \(Self.secondsSince(calledAt)) s")
             switch self.state {
@@ -468,6 +492,23 @@ public class WireGuardAdapter {
     }
 
     // MARK: - Private methods
+
+    private var isStopRequested: Bool {
+        stopRequestedLock.lock()
+        defer { stopRequestedLock.unlock() }
+        return stopRequested
+    }
+
+    private func setStopRequested(_ value: Bool) {
+        stopRequestedLock.lock()
+        defer { stopRequestedLock.unlock() }
+        stopRequested = value
+    }
+
+    /// Throws if the tunnel was stopped while it was starting.
+    private func checkStopNotRequested() throws {
+        if isStopRequested { throw WireGuardAdapterError.stoppedWhileStarting }
+    }
 
     /// Setup WireGuard log handler.
     private func setupLogHandler() {
@@ -611,25 +652,41 @@ public class WireGuardAdapter {
     /// sent to that address, so the tunnel never handshakes again.
     ///
     /// The work is delayed and coalesced, since a single network change
-    /// produces a burst of path updates and resolution blocks the queue.
+    /// produces a burst of path updates. The hostnames are resolved on
+    /// `endpointResolutionQueue`; the results are applied on `workQueue`,
+    /// if the tunnel is still the one that asked for them and no later
+    /// reset was scheduled.
     private func scheduleEndpointReset() {
         endpointResetWorkItem?.cancel()
+        endpointResetGeneration += 1
+        let generation = endpointResetGeneration
 
         let workItem = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
-            guard case .started(let handle, let settingsGenerator) = self.state else { return }
+            guard case .started(_, let settingsGenerator) = self.state else { return }
 
-            // The resolution blocks the work queue, and with it stop().
-            let resolveAt = DispatchTime.now()
-            let (wgConfig, resolutionResults) = settingsGenerator.endpointUapiConfigurationAfterNetworkChange()
-            self.logHandler(.verbose, "Endpoint reset: resolution took \(Self.secondsSince(resolveAt)) s")
-            self.logEndpointResolutionResults(resolutionResults)
+            self.endpointResolutionQueue.async { [weak self] in
+                let resolveAt = DispatchTime.now()
+                let results = settingsGenerator.resolveConfiguredEndpoints()
+                guard let self = self else { return }
+                self.workQueue.async {
+                    self.logHandler(.verbose, "Endpoint reset: resolution took \(Self.secondsSince(resolveAt)) s")
+                    guard generation == self.endpointResetGeneration,
+                          case .started(let handle, let currentSettingsGenerator) = self.state,
+                          currentSettingsGenerator === settingsGenerator else {
+                        self.logHandler(.verbose, "Endpoint reset: discarded, the tunnel stopped or a later reset is pending")
+                        return
+                    }
+                    let (wgConfig, resolutionResults) = settingsGenerator.endpointUapiConfigurationAfterNetworkChange(resolvedWith: results)
+                    self.logEndpointResolutionResults(resolutionResults)
 
-            guard !wgConfig.isEmpty else { return }
+                    guard !wgConfig.isEmpty else { return }
 
-            self.logHandler(.verbose, "Resetting peer endpoints after network change")
-            wgSetConfig(handle, wgConfig)
-            wgBumpSockets(handle)
+                    self.logHandler(.verbose, "Resetting peer endpoints after network change")
+                    wgSetConfig(handle, wgConfig)
+                    wgBumpSockets(handle)
+                }
+            }
         }
 
         endpointResetWorkItem = workItem
