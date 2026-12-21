@@ -373,6 +373,8 @@
 
 "macNameFieldExportZip" = "Export tunnels to:";
 "macSheetButtonExportZip" = "Save";
+"macExportCommentOutForkKeys" = "Comment out settings that the official WireGuard rejects";
+"macExportCommentOutForkKeysTooltip" = "The official WireGuard apps and wg-quick reject files that contain DNSMatchDomains. Without it, all DNS queries go to the tunnel's DNS servers.";
 
 "macButtonDeleteTunnels (%d)" = "Delete %d tunnels";
 

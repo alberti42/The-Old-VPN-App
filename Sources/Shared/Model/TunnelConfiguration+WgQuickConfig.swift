@@ -123,7 +123,9 @@ extension TunnelConfiguration {
         }
     }
 
-    func asWgQuickConfig() -> String {
+    /// - Parameter commentingOutForkKeys: comment out the keys that the official
+    ///   WireGuard apps and wg-quick(8) reject, below a line that explains them.
+    func asWgQuickConfig(commentingOutForkKeys: Bool = false) -> String {
         var output = "[Interface]\n"
         output.append("PrivateKey = \(interface.privateKey.base64Key)\n")
         if let listenPort = interface.listenPort {
@@ -141,6 +143,9 @@ extension TunnelConfiguration {
         }
         if !interface.dnsMatchDomains.isEmpty {
             let dnsMatchString = interface.dnsMatchDomains.joined(separator: ", ")
+            if commentingOutForkKeys {
+                output.append("# WireGuard Fork only: use the DNS servers above only for names under these domains.\n# ")
+            }
             output.append("DNSMatchDomains = \(dnsMatchString)\n")
         }
         if let mtu = interface.mtu {
