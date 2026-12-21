@@ -213,7 +213,7 @@ class TunnelViewModel {
                 config.dnsSearch = dnsSearch
             }
             if let dnsMatchString = scratchpad[.dnsMatchDomains] {
-                config.dnsMatchDomains = dnsMatchString.splitToArray(trimmingCharacters: .whitespacesAndNewlines)
+                config.dnsMatchDomains = dnsMatchString.splitToArray(trimmingCharacters: .whitespacesAndNewlines).filter { !$0.isEmpty }
             }
 
             guard errorMessages.isEmpty else { return .error(errorMessages.first!) }

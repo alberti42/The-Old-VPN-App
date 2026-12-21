@@ -206,7 +206,8 @@ extension TunnelConfiguration {
             interface.dnsSearch = dnsSearch
         }
         if let dnsMatchString = attributes["dnsmatchdomains"] {
-            interface.dnsMatchDomains = dnsMatchString.splitToArray(trimmingCharacters: .whitespacesAndNewlines)
+            // macOS reads an empty match domain as "all names"
+            interface.dnsMatchDomains = dnsMatchString.splitToArray(trimmingCharacters: .whitespacesAndNewlines).filter { !$0.isEmpty }
         }
         if let mtuString = attributes["mtu"] {
             guard let mtu = UInt16(mtuString) else {
