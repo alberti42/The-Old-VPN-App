@@ -57,8 +57,26 @@ extension NETunnelProviderProtocol {
         return Keychain.verifyReference(called: ref)
     }
 
+    /// Versions 2.0.0-beta.2 to 2.1.0-beta.1 had a Split DNS checkbox, stored in
+    /// `providerConfiguration`, that used the search domains as match domains.
+    /// Writes them to the configuration as DNSMatchDomains instead. The keychain
+    /// item is updated in place, so that `passwordReference` stays valid.
+    private func migrateSplitDNSIfNeeded(called name: String) -> Bool {
+        guard providerConfiguration?["SplitDNS"] as? Bool == true,
+              let ref = passwordReference,
+              let tunnelConfiguration = asTunnelConfiguration(called: name) else { return false }
+        if tunnelConfiguration.interface.dnsMatchDomains.isEmpty {
+            wg_log(.info, message: "Migrating Split DNS to DNSMatchDomains for '\(name)'")
+            tunnelConfiguration.interface.dnsMatchDomains = tunnelConfiguration.interface.dnsSearch.filter { !$0.isEmpty }
+            guard Keychain.updateReference(called: ref, containing: tunnelConfiguration.asWgQuickConfig()) else { return false }
+        }
+        providerConfiguration?["SplitDNS"] = nil
+        return true
+    }
+
     @discardableResult
     func migrateConfigurationIfNeeded(called name: String) -> Bool {
+        if migrateSplitDNSIfNeeded(called: name) { return true }
         /* This is how we did things before we switched to putting items
          * in the keychain. But it's still useful to keep the migration
          * around so that .mobileconfig files are easier.
