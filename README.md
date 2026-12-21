@@ -65,7 +65,7 @@ The changes are listed in [CHANGELOG.md](CHANGELOG.md).
 A tunnel to your organization can run next to a VPN that carries all other traffic, such as NordVPN. The tunnel then carries only the organization's networks and the DNS queries for its domains.
 
 1. **Routes:** in `AllowedIPs`, list only the organization's networks, including its DNS servers, instead of `0.0.0.0/0, ::/0`. macOS sends each packet along the most specific matching route, so these networks go into the tunnel and everything else follows the other VPN's default route.
-2. **DNS:** list the organization's domains after its DNS servers, then switch on **Split DNS** for the tunnel (Edit). macOS then sends only queries for names under these domains to the tunnel's DNS servers. Without Split DNS, all queries go to the tunnel's servers.
+2. **DNS:** list the organization's DNS servers in `DNS`, and its domains in `DNSMatchDomains`. macOS then sends only queries for names under these domains to the tunnel's DNS servers. Without `DNSMatchDomains`, all queries go to the tunnel's servers. Without a DNS server in `DNS`, `DNSMatchDomains` has no effect. To also complete short names, such as `wiki` to `wiki.corp.example.com`, list at least one of these domains in `DNS` too; macOS then completes short names with all the domains in `DNSMatchDomains`.
 3. **MTU:** set the tunnel's MTU at least 80 bytes (WireGuard's overhead) below the other VPN's, e.g. 1340 inside NordVPN's NordLynx (1420). A tunnel nested in this one needs another 80 bytes less, e.g. 1260.
 4. Connect the other VPN first, then activate the tunnel.
 
@@ -73,7 +73,8 @@ A tunnel to your organization can run next to a VPN that carries all other traff
 [Interface]
 PrivateKey = …
 Address = 192.0.2.15/24
-DNS = 192.0.2.1, corp.example.com
+DNS = 192.0.2.1
+DNSMatchDomains = corp.example.com
 MTU = 1340
 
 [Peer]
@@ -81,6 +82,8 @@ PublicKey = …
 AllowedIPs = 192.0.2.0/24, 198.51.100.0/24
 Endpoint = vpn.example.com:51820
 ```
+
+The official WireGuard apps, `wg-quick` and earlier versions of this fork reject files that contain `DNSMatchDomains`. To export files that they accept, select **Comment out settings that the official WireGuard rejects** in the export dialog.
 
 ### VPNs with a firewall, such as NordVPN
 
