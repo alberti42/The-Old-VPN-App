@@ -65,10 +65,6 @@ public class WireGuardAdapter {
     private var stopRequested = false
     private let stopRequestedLock = NSLock()
 
-    /// Whether the tunnel's DNS servers should be used only for the tunnel's
-    /// DNS search domains rather than for all queries on the system.
-    private var isSplitDNSEnabled = false
-
     #if os(macOS)
     /// Pending endpoint reset after a network change.
     private var endpointResetWorkItem: DispatchWorkItem?
@@ -363,18 +359,14 @@ public class WireGuardAdapter {
     /// Start the tunnel tunnel.
     /// - Parameters:
     ///   - tunnelConfiguration: tunnel configuration.
-    ///   - isSplitDNSEnabled: use the tunnel's DNS servers only for the
-    ///     tunnel's DNS search domains rather than for all queries.
     ///   - completionHandler: completion handler.
-    public func start(tunnelConfiguration: TunnelConfiguration, isSplitDNSEnabled: Bool = false, completionHandler: @escaping (WireGuardAdapterError?) -> Void) {
+    public func start(tunnelConfiguration: TunnelConfiguration, completionHandler: @escaping (WireGuardAdapterError?) -> Void) {
         setStopRequested(false)
         workQueue.async {
             guard case .stopped = self.state else {
                 completionHandler(.invalidState)
                 return
             }
-
-            self.isSplitDNSEnabled = isSplitDNSEnabled
 
             let networkMonitor = NWPathMonitor()
             networkMonitor.pathUpdateHandler = { [weak self] path in
@@ -644,8 +636,7 @@ public class WireGuardAdapter {
     private func makeSettingsGenerator(with tunnelConfiguration: TunnelConfiguration) throws -> PacketTunnelSettingsGenerator {
         return PacketTunnelSettingsGenerator(
             tunnelConfiguration: tunnelConfiguration,
-            resolvedEndpoints: try self.resolvePeers(for: tunnelConfiguration),
-            isSplitDNSEnabled: isSplitDNSEnabled
+            resolvedEndpoints: try self.resolvePeers(for: tunnelConfiguration)
         )
     }
 
