@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- `DNSMatchDomains` in the `[Interface]` section: macOS sends only queries for names under these domains to the tunnel's DNS servers ([#11](https://github.com/WireGuard/wireguard-apple/pull/11), by Frank Riley, based on the work of Stephen Larew). The official WireGuard apps, `wg-quick` and earlier versions of this fork reject files that contain it. Without a DNS server in `DNS` it has no effect, and the editor says so when you save the tunnel.
+- `DNSMatchDomains` in the `[Interface]` section: macOS sends only queries for names under these domains to the tunnel's DNS servers ([#11](https://github.com/WireGuard/wireguard-apple/pull/11), by [@fhriley](https://github.com/fhriley), based on the work of [@slarew](https://github.com/slarew)). The official WireGuard apps, `wg-quick` and earlier versions of this fork reject files that contain it. Without a DNS server in `DNS` it has no effect, and the editor says so when you save the tunnel.
 - The export dialog has the option **Comment out settings that the official WireGuard rejects**.
 
 ### Changed
@@ -37,7 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The app no longer asks on its second launch whether it may check for updates automatically. Automatic checks are off until you turn on **Notify on New Updates** in the menu; a choice made in that prompt by an earlier beta is kept.
-- The menu shows the first 3 allowed IPs of a tunnel, followed by "…" if there are more, so that it does not grow wide ([#20](https://github.com/WireGuard/wireguard-apple/pull/20), by rickythefox).
+- The menu shows the first 3 allowed IPs of a tunnel, followed by "…" if there are more, so that it does not grow wide ([#20](https://github.com/WireGuard/wireguard-apple/pull/20), by [@rickythefox](https://github.com/rickythefox)).
 
 ## [2.0.0-beta.4] - 2026-12-05
 
@@ -50,23 +50,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- A tunnel no longer stays connected without carrying traffic after the extension leaked the device of an earlier session: each tunnel takes the utun device of its own session ([#65](https://github.com/WireGuard/wireguard-apple/pull/65), by Stephen Mason, combined with [#63](https://github.com/WireGuard/wireguard-apple/pull/63)).
-- When the extension fails to start a tunnel's backend, it closes the device instead of leaving it running ([#15](https://github.com/WireGuard/wireguard-apple/pull/15), by Andrea Marchesini).
-- The Edit button in the tunnel view shows its right and bottom borders ([#26](https://github.com/WireGuard/wireguard-apple/pull/26), by Sebastian Livoni).
+- A tunnel no longer stays connected without carrying traffic after the extension leaked the device of an earlier session: each tunnel takes the utun device of its own session ([#65](https://github.com/WireGuard/wireguard-apple/pull/65), by [@stevejmason](https://github.com/stevejmason), combined with [#63](https://github.com/WireGuard/wireguard-apple/pull/63)).
+- When the extension fails to start a tunnel's backend, it closes the device instead of leaving it running ([#15](https://github.com/WireGuard/wireguard-apple/pull/15), by [@bakulf](https://github.com/bakulf)).
+- The Edit button in the tunnel view shows its right and bottom borders ([#26](https://github.com/WireGuard/wireguard-apple/pull/26), by [@sebastianlivoni](https://github.com/sebastianlivoni)).
 
 ## [2.0.0-beta.2] - 2026-12-05
 
 ### Added
 
-- Several tunnels can be active at the same time. Activating a tunnel no longer deactivates the active one, and each tunnel attaches to its own utun device ([#63](https://github.com/WireGuard/wireguard-apple/pull/63), by cremenescu).
+- Several tunnels can be active at the same time. Activating a tunnel no longer deactivates the active one, and each tunnel attaches to its own utun device ([#63](https://github.com/WireGuard/wireguard-apple/pull/63), by [@cremenescu](https://github.com/cremenescu)).
 - Split DNS, a per-tunnel option: the tunnel's DNS servers answer only for the tunnel's search domains, so that simultaneous tunnels do not compete for the system resolver ([#63](https://github.com/WireGuard/wireguard-apple/pull/63)).
-- Clicking the Dock icon opens the tunnel window ([#16](https://github.com/WireGuard/wireguard-apple/pull/16), by luckman212).
+- Clicking the Dock icon opens the tunnel window ([#16](https://github.com/WireGuard/wireguard-apple/pull/16), by [@luckman212](https://github.com/luckman212)).
 
 ### Changed
 
-- The menu lists up to 30 tunnels before it moves them to a submenu, instead of 10 ([#62](https://github.com/WireGuard/wireguard-apple/pull/62), by kyranjamie).
-- The menu shows the first 3 allowed IPs of a tunnel, so that it does not grow wide ([#20](https://github.com/WireGuard/wireguard-apple/pull/20), by rickythefox).
-- Italian strings updated ([#45](https://github.com/WireGuard/wireguard-apple/pull/45), by eshiol); Russian typos fixed ([#5](https://github.com/WireGuard/wireguard-apple/pull/5), by r3code).
+- The menu lists up to 30 tunnels before it moves them to a submenu, instead of 10 ([#62](https://github.com/WireGuard/wireguard-apple/pull/62), by [@kyranjamie](https://github.com/kyranjamie)).
+- The menu shows the first 3 allowed IPs of a tunnel, so that it does not grow wide ([#20](https://github.com/WireGuard/wireguard-apple/pull/20), by [@rickythefox](https://github.com/rickythefox)).
+- Italian strings updated ([#45](https://github.com/WireGuard/wireguard-apple/pull/45), by [@eshiol](https://github.com/eshiol)); Russian typos fixed ([#5](https://github.com/WireGuard/wireguard-apple/pull/5), by [@r3code](https://github.com/r3code)).
 
 ### Fixed
 
@@ -74,8 +74,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Opening the editor of a tunnel whose configuration cannot be read no longer crashes the app ([#63](https://github.com/WireGuard/wireguard-apple/pull/63)).
 - An alert shown without a window brings the app to the front ([#63](https://github.com/WireGuard/wireguard-apple/pull/63)).
 - Deactivating a tunnel that is restarting no longer starts it again ([#63](https://github.com/WireGuard/wireguard-apple/pull/63)).
-- The app no longer forgets tunnels when macOS returns an error while it reloads them, which happened after OS upgrades ([#53](https://github.com/WireGuard/wireguard-apple/pull/53), by gtalusan).
-- The private key is generated outside `assert`, so that a build defining `NDEBUG` still generates it ([#55](https://github.com/WireGuard/wireguard-apple/pull/55), by robo5ive).
+- The app no longer forgets tunnels when macOS returns an error while it reloads them, which happened after OS upgrades ([#53](https://github.com/WireGuard/wireguard-apple/pull/53), by [@gtalusan](https://github.com/gtalusan)).
+- The private key is generated outside `assert`, so that a build defining `NDEBUG` still generates it ([#55](https://github.com/WireGuard/wireguard-apple/pull/55), by [@robo5ive](https://github.com/robo5ive)).
 
 ## [2.0.0-beta.1] - 2026-12-05
 
