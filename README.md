@@ -2,7 +2,7 @@
 
 <img src="Sources/WireGuardApp/UI/macOS/Assets.xcassets/AppIcon.appiconset/WireGuardMacAppIcon256.png" width="128" alt="The icon of The Old VPN App, a white butterfly on orange">
 
-[![notarized download](https://img.shields.io/github/actions/workflow/status/alberti42/wireguard-apple/verify-release.yml?branch=main&label=notarized%20download&logo=apple)](https://github.com/alberti42/wireguard-apple/actions/workflows/verify-release.yml)
+[![notarized download](https://img.shields.io/github/actions/workflow/status/alberti42/The-Old-VPN-App/verify-release.yml?branch=main&label=notarized%20download&logo=apple)](https://github.com/alberti42/The-Old-VPN-App/actions/workflows/verify-release.yml)
 
 **The Old VPN App** is the macOS app you already know, kept up to date. It continues the code of [wireguard-apple](https://git.zx2c4.com/wireguard-apple) from version 1.0.16 (tag `1.0.16-27`, 2023-02-15), the last upstream commit, and adds what its users were missing, such as split DNS, several tunnels at once, and tunnels inside another VPN.
 
@@ -18,7 +18,7 @@ It was called "WireGuard Fork" until version 2.2.0-beta.1, and was renamed at th
 
 Above the release notes, the update window reminds you to review the update before installing it, with links to its commits on GitHub, to the review issue, to its release page, and to "Verifying a download".
 
-Download the ZIP from the [releases](https://github.com/alberti42/wireguard-apple/releases), unpack it and move `The Old VPN App.app` to /Applications. If you already use the app under its earlier name, WireGuard Fork, update it with **Check for Updates…** in its menu instead: both have the same bundle ID and must not be installed side by side. The app is signed with Developer ID and notarized.
+Download the ZIP from the [releases](https://github.com/alberti42/The-Old-VPN-App/releases), unpack it and move `The Old VPN App.app` to /Applications. If you already use the app under its earlier name, WireGuard Fork, update it with **Check for Updates…** in its menu instead: both have the same bundle ID and must not be installed side by side. The app is signed with Developer ID and notarized.
 
 ## Verifying a download
 
@@ -27,12 +27,14 @@ A VPN app handles your private keys and your traffic, so check that the app you 
 1. Check the attestation, with the [GitHub CLI](https://cli.github.com) (`brew install gh`). Replace the tag with the one you downloaded:
 
    ```sh
-   gh attestation verify The-Old-VPN-App.zip --repo alberti42/wireguard-apple \
-     --signer-workflow alberti42/wireguard-apple/.github/workflows/draft-release.yml \
+   gh attestation verify The-Old-VPN-App.zip --repo alberti42/The-Old-VPN-App \
+     --signer-workflow alberti42/The-Old-VPN-App/.github/workflows/draft-release.yml \
      --source-ref refs/tags/v2.2.0
    ```
 
    It fails unless the ZIP was built by that workflow from that tag. With `--format json`, it prints the commit (`sourceRepositoryDigest`) and the workflow run (`runInvocationURI`); the source of that commit is the source of your download.
+
+   The attestations of the releases up to `v2.2.0-beta.1` contain the earlier name of this repository. For them, replace `alberti42/The-Old-VPN-App` with `alberti42/wireguard-apple` in both places, and the ZIP name with `WireGuard-Fork.zip`.
 
 2. Check the signature and the notarization, after unpacking:
 
@@ -42,11 +44,11 @@ A VPN app handles your private keys and your traffic, so check that the app you 
    spctl --assess --type execute --verbose=4 "The Old VPN App.app"    # source=Notarized Developer ID
    ```
 
-The [Verify Published Release](https://github.com/alberti42/wireguard-apple/actions/workflows/verify-release.yml) workflow runs the same checks on the latest published release every week; the badge above shows its result.
+The [Verify Published Release](https://github.com/alberti42/The-Old-VPN-App/actions/workflows/verify-release.yml) workflow runs the same checks on the latest published release every week; the badge above shows its result.
 
 ## Reviewing the code
 
-Independent reviews of the source let people trust what they download. If you review a release, write your review in a gist of your own, starting from the template, which you can copy from https://raw.githubusercontent.com/alberti42/wireguard-apple/main/docs/review-template.md, with the full commit hash you reviewed, and link it in an issue with the [Review template](https://github.com/alberti42/wireguard-apple/issues/new?template=review.md). The checks above tie a download to the commit you reviewed. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) explains, not in a review.
+Independent reviews of the source let people trust what they download. If you review a release, write your review in a gist of your own, starting from the template, which you can copy from https://raw.githubusercontent.com/alberti42/The-Old-VPN-App/main/docs/review-template.md, with the full commit hash you reviewed, and link it in an issue with the [Review template](https://github.com/alberti42/The-Old-VPN-App/issues/new?template=review.md). The checks above tie a download to the commit you reviewed. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) explains, not in a review.
 
 ### Independent reviews
 

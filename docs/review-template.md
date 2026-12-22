@@ -2,7 +2,7 @@
 
 <!-- Copy this file into a gist of your own (https://gist.github.com), fill it
      in, and link the gist in an issue with the Review template:
-     https://github.com/alberti42/wireguard-apple/issues/new?template=review.md
+     https://github.com/alberti42/The-Old-VPN-App/issues/new?template=review.md
      Your gist is the authoritative copy of your review.
 
      If you found a vulnerability, do not publish it: report it privately
@@ -32,7 +32,7 @@
 
 **The release download** (optional)
 <!-- Did the SHA-256 of The-Old-VPN-App.zip match the digest on the release page,
-     and did `gh attestation verify The-Old-VPN-App.zip --repo alberti42/wireguard-apple`
+     and did `gh attestation verify The-Old-VPN-App.zip --repo alberti42/The-Old-VPN-App`
      succeed? -->
 
 **About me** (optional)
