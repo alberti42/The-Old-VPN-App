@@ -2,10 +2,9 @@ name: Build, Notarize and Draft Release
 
 # Triggered when a tag vX.Y.Z or vX.Y.Z-beta.N is pushed (created by
 # bin/bump_version.sh). Both create a draft of a normal release, not a
-# GitHub pre-release: while the name of the project is not defined, the betas
-# are the releases, shown as "Latest" and offered by the update feed
-# (publish-release.yml). The release stays a draft until it is published by
-# hand, after testing.
+# GitHub pre-release, so a published beta is also shown as "Latest" and
+# offered by the update feed (publish-release.yml). The release stays a draft
+# until it is published by hand, after testing.
 # Pipeline:
 #   1. Build the universal app (arm64 + x86_64) without signing, and check
 #      its Info.plist (bin/check_info_plist.sh)
