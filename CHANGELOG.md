@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-22
+
 ### Changed
 
 - The app is called **The Old VPN App**, with the subtitle "Now Flapping Its Wings" in the About window. It was renamed at the request of the owner of the WireGuard trademark. The bundle ID is the same, so tunnels are kept. The update keeps the file name `WireGuard Fork.app`; to change it, quit the app and rename the file in Finder.
@@ -100,7 +102,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The extension runs as root and cannot read the login keychain. The app keeps each configuration in the keychain as before and passes it to the extension when it starts the tunnel. The extension keeps a copy, readable only by root, for starts that do not come from the app.
 - The extension writes its log to /Library/Logs/io.alberti42.wireguard.macos/. The log window shows it together with the app's log, and Save writes both.
 
-[Unreleased]: https://github.com/alberti42/The-Old-VPN-App/compare/v2.2.0-beta.1...HEAD
+[Unreleased]: https://github.com/alberti42/The-Old-VPN-App/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/alberti42/The-Old-VPN-App/compare/v2.2.0-beta.1...v2.2.0
 [2.2.0-beta.1]: https://github.com/alberti42/The-Old-VPN-App/compare/v2.1.0-beta.1...v2.2.0-beta.1
 [2.1.0-beta.1]: https://github.com/alberti42/The-Old-VPN-App/compare/v2.0.0-beta.4...v2.1.0-beta.1
 [2.0.0-beta.4]: https://github.com/alberti42/The-Old-VPN-App/compare/v2.0.0-beta.3...v2.0.0-beta.4
