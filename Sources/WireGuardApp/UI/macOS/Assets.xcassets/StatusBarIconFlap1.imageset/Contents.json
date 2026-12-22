@@ -2,17 +2,17 @@
   "images" : [
     {
       "idiom" : "universal",
-      "filename" : "StatusBarIconDot1@1x.png",
+      "filename" : "StatusBarIconFlap1@1x.png",
       "scale" : "1x"
     },
     {
       "idiom" : "universal",
-      "filename" : "StatusBarIconDot1@2x.png",
+      "filename" : "StatusBarIconFlap1@2x.png",
       "scale" : "2x"
     },
     {
       "idiom" : "universal",
-      "filename" : "StatusBarIconDot1@3x.png",
+      "filename" : "StatusBarIconFlap1@3x.png",
       "scale" : "3x"
     }
   ],
