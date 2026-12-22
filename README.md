@@ -22,7 +22,9 @@ It was called "WireGuard Fork" until version 2.2.0-beta.1, and was renamed at th
 
 Above the release notes, the update window reminds you to review the update before installing it, with links to its commits on GitHub, to the review issue, to its release page, and to "Verifying a download".
 
-Download the ZIP from the [releases](https://github.com/alberti42/The-Old-VPN-App/releases), unpack it and move `The Old VPN App.app` to /Applications. If you already use the app under its earlier name, WireGuard Fork, update it with **Check for Updates…** in its menu instead: both have the same bundle ID and must not be installed side by side. The app is signed with Developer ID and notarized.
+Download the ZIP from the [releases](https://github.com/alberti42/The-Old-VPN-App/releases), unpack it and move `The Old VPN App.app` to /Applications. If you already use the app under its earlier name, WireGuard Fork, update it with **Check for Updates…** in its menu instead: both have the same bundle ID and must not be installed side by side. The update keeps the file name `WireGuard Fork.app`; to change it, quit the app and rename the file to `The Old VPN App.app` in Finder. The app is signed with Developer ID and notarized.
+
+**Before you move the app to the Trash, export your tunnels** in the Manage Tunnels window. macOS then removes the system extension and the tunnels too.
 
 ## Verifying a download
 
