@@ -240,8 +240,7 @@ class TunnelEditViewController: NSViewController {
                     ErrorPresenter.showErrorAlert(error: error, from: self)
                     return
                 }
-                self.delegate?.tunnelSaved(tunnel: tunnel)
-                self.presentingViewController?.dismiss(self)
+                self.finishSaving(tunnel: tunnel, interface: tunnelConfiguration.interface)
             }
         } else {
             // We're creating a new tunnel
@@ -252,11 +251,27 @@ class TunnelEditViewController: NSViewController {
                 case .failure(let error):
                     ErrorPresenter.showErrorAlert(error: error, from: self)
                 case .success(let tunnel):
-                    self.delegate?.tunnelSaved(tunnel: tunnel)
-                    self.presentingViewController?.dismiss(self)
+                    self.finishSaving(tunnel: tunnel, interface: tunnelConfiguration.interface)
                 }
             }
         }
+    }
+
+    /// Closes the editor. If the saved `DNSMatchDomains` has no effect, says so first.
+    private func finishSaving(tunnel: TunnelContainer, interface: InterfaceConfiguration) {
+        let close = { [weak self] in
+            guard let self = self else { return }
+            self.delegate?.tunnelSaved(tunnel: tunnel)
+            self.presentingViewController?.dismiss(self)
+        }
+        // The window is nil if the user closed the editor while the tunnel was being saved
+        guard interface.dns.isEmpty, !interface.dnsMatchDomains.isEmpty, view.window != nil else {
+            close()
+            return
+        }
+        ErrorPresenter.showErrorAlert(title: tr("macAlertDNSMatchDomainsWithoutServerTitle"),
+                                      message: tr("macAlertDNSMatchDomainsWithoutServerMessage"),
+                                      from: self, onDismissal: close)
     }
 
     @objc func handleDiscardAction() {
