@@ -1,4 +1,4 @@
-# The Old VPN App, With a New Twist
+# The Old VPN App, Now Flapping Its Wings
 
 <img src="Sources/WireGuardApp/UI/macOS/Assets.xcassets/AppIcon.appiconset/WireGuardMacAppIcon256.png" width="128" alt="The icon of The Old VPN App, a white butterfly on orange">
 

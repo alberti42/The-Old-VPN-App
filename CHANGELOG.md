@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- The app is called **The Old VPN App**, with the subtitle "With a New Twist" in the About window. It was renamed at the request of the owner of the WireGuard trademark. The bundle ID is the same, so tunnels are kept.
+- The app is called **The Old VPN App**, with the subtitle "Now Flapping Its Wings" in the About window. It was renamed at the request of the owner of the WireGuard trademark. The bundle ID is the same, so tunnels are kept.
 - The app has a new icon, a butterfly, in the Dock and in the menu bar.
 - In the menu bar, the butterfly flaps its wings while a tunnel connects, and at least once, instead of the moving dots.
 - The release ZIP is called `The-Old-VPN-App.zip`.
