@@ -4,15 +4,13 @@
 
 [![notarized download](https://img.shields.io/github/actions/workflow/status/alberti42/The-Old-VPN-App/verify-release.yml?branch=main&label=notarized%20download&logo=apple)](https://github.com/alberti42/The-Old-VPN-App/actions/workflows/verify-release.yml)
 
-**The Old VPN App** is the macOS app you already know, kept up to date. It continues the code of [wireguard-apple](https://git.zx2c4.com/wireguard-apple) from version 1.0.16 (tag `1.0.16-27`, 2023-02-15), the last upstream commit, and adds what its users were missing, such as split DNS, several tunnels at once, and tunnels inside another VPN.
+This is a continuation of [wireguard-apple](https://git.zx2c4.com/wireguard-apple), the WireGuard app for macOS. The last upstream commit is from 2023-02-15 (version 1.0.16, tag `1.0.16-27`). Since then, several people have written fixes and new features for it. This fork brings their work together and continues from there: split DNS, several tunnels at once, tunnels inside another VPN. See [Contributors](#contributors).
 
 <img src="docs/manage-tunnels.png" width="729" alt="The Manage Tunnels window with three split tunnels active at the same time; keys and addresses are covered">
 
 Three split tunnels active at the same time. Each one carries only the traffic for its allowed IPs, and its DNS servers answer only for its match domains.
 
-**This is a community effort.** The app includes 12 pull requests that were proposed on the [WireGuard GitHub mirror](https://github.com/WireGuard/wireguard-apple/pulls), and their authors remain the authors of the commits. Thanks to [@bakulf](https://github.com/bakulf), [@cremenescu](https://github.com/cremenescu), [@eshiol](https://github.com/eshiol), [@fhriley](https://github.com/fhriley), [@gtalusan](https://github.com/gtalusan), [@kyranjamie](https://github.com/kyranjamie), [@luckman212](https://github.com/luckman212), [@r3code](https://github.com/r3code), [@rickythefox](https://github.com/rickythefox), [@robo5ive](https://github.com/robo5ive), [@sebastianlivoni](https://github.com/sebastianlivoni), [@slarew](https://github.com/slarew) and [@stevejmason](https://github.com/stevejmason). [CHANGELOG.md](CHANGELOG.md) says who contributed what.
-
-It is free and not commercial, and it is not meant to compete with the original app. If development of the original resumes and these features are included, this fork will be retired.
+The app is free and not commercial, and it is not meant to compete with the original app. If development of the original resumes and these features are included, this fork will be retired.
 
 It was called "WireGuard Fork" until version 2.2.0-beta.1, and was renamed at the request of the trademark owner. It is not affiliated with or endorsed by the WireGuard project. WireGuard is a registered trademark of Jason A. Donenfeld.
 
@@ -235,6 +233,26 @@ $ open WireGuard.xcodeproj
    
 Note that if you ship your app for both iOS and macOS, make sure to repeat the steps 2-4 twice, 
 once per platform.
+
+## Contributors
+
+This app is a community effort. These people wrote code or translations that it includes, or that it builds on:
+
+- [@bakulf](https://github.com/bakulf)
+- [@cremenescu](https://github.com/cremenescu)
+- [@eshiol](https://github.com/eshiol)
+- [@fhriley](https://github.com/fhriley)
+- [@gtalusan](https://github.com/gtalusan)
+- [@kyranjamie](https://github.com/kyranjamie)
+- [@luckman212](https://github.com/luckman212)
+- [@r3code](https://github.com/r3code)
+- [@rickythefox](https://github.com/rickythefox)
+- [@robo5ive](https://github.com/robo5ive)
+- [@sebastianlivoni](https://github.com/sebastianlivoni)
+- [@slarew](https://github.com/slarew)
+- [@stevejmason](https://github.com/stevejmason)
+
+[CHANGELOG.md](CHANGELOG.md) says who contributed what. To contribute, open a pull request here.
 
 ## MIT License
 
