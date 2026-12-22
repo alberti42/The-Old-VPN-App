@@ -223,7 +223,7 @@ extension AppDelegate {
         ].joined(separator: "\n")
         NSApp.activate(ignoringOtherApps: true)
         NSApp.orderFrontStandardAboutPanel(options: [
-            .applicationName: "The Old VPN App\nWith a New Twist",
+            .applicationName: "The Old VPN App\nNow Flapping Its Wings",
             .applicationVersion: appVersionString,
             .version: "",
             .credits: AppDelegate.aboutCredits()
