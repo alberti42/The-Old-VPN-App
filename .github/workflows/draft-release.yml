@@ -193,11 +193,11 @@ jobs:
         id: prev
         run: |
           CURR="${GITHUB_REF_NAME}"
-          # versionsort.suffix sorts v2.0.0-beta.1 before v2.0.0. A release compares
-          # against the previous release, so its notes cover its pre-releases too;
-          # a pre-release compares against the previous tag of either kind.
+          # versionsort.suffix sorts v2.0.0-beta.1 before v2.0.0. A release skips
+          # its own betas, so its notes cover them too. Betas of other versions
+          # count: up to v2.1.0-beta.1, all releases were betas.
           TAGS=$(git -c versionsort.suffix=-beta tag --list 'v*' --sort=-v:refname)
-          if [[ "$CURR" != *-* ]]; then TAGS=$(echo "$TAGS" | grep -v -e '-' || true); fi
+          if [[ "$CURR" != *-* ]]; then TAGS=$(echo "$TAGS" | grep -v -F -e "${CURR}-" || true); fi
           PREV=$(echo "$TAGS" | awk -v c="$CURR" 'found {print; exit} $0 == c {found=1}')
           # The first release compares against the upstream version the fork starts from.
           echo "tag=${PREV:-1.0.16-27}" >> "$GITHUB_OUTPUT"
