@@ -6,6 +6,73 @@
         <description>Updates of WireGuard Fork. .github/workflows/publish-release.yml adds an item for each published release.</description>
         <language>en</language>
         <item>
+            <title>2.2.0</title>
+            <pubDate>Tue, 22 Dec 2026 20:58:43 +0000</pubDate>
+            <sparkle:version>34</sparkle:version>
+            <sparkle:shortVersionString>2.2.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/alberti42/The-Old-VPN-App/releases/download/v2.2.0/The-Old-VPN-App.zip" length="4990332" type="application/octet-stream" sparkle:edSignature="7aZCZ5ZgzNgp3MvJPyCYfel5Y7KQD+KjmU1L67/Bv+HvlEhd8DzSS1kI/ykmHZIZxN6W44y6gkbSTGyvTbfjDQ=="/>
+        
+            <description sparkle:format="markdown"><![CDATA[
+### Changed
+
+- The app is called **The Old VPN App**, with the subtitle "Now Flapping Its Wings" in the About window. It was renamed at the request of the owner of the WireGuard trademark. The bundle ID is the same, so tunnels are kept. The update keeps the file name `WireGuard Fork.app`; to change it, quit the app and rename the file in Finder.
+- The app has a new icon, a butterfly, in the Dock and in the menu bar.
+- In the menu bar, the butterfly flaps its wings while a tunnel connects, and at least once, instead of the moving dots.
+- The release ZIP is called `The-Old-VPN-App.zip`.
+- The repository moved to https://github.com/alberti42/The-Old-VPN-App, and the app reads the update feed from there. GitHub redirects the earlier address, which installed copies use.
+- Releases no longer have the beta label.
+
+## Commits since v2.1.0-beta.1
+
+- [9b38c3a](https://github.com/alberti42/The-Old-VPN-App/commit/9b38c3a) Version bump to v2.2.0 (build 34)
+- [ff98bab](https://github.com/alberti42/The-Old-VPN-App/commit/ff98bab) docs: renaming the app file, and export tunnels before deleting the app
+- [9899bf5](https://github.com/alberti42/The-Old-VPN-App/commit/9899bf5) feat(macos): new subtitle in the About window
+- [bcfc073](https://github.com/alberti42/The-Old-VPN-App/commit/bcfc073) docs: new subtitle
+- [5d1329b](https://github.com/alberti42/The-Old-VPN-App/commit/5d1329b) docs(changelog): the subtitle of the app
+- [13700ab](https://github.com/alberti42/The-Old-VPN-App/commit/13700ab) feat(macos): subtitle in the About window
+- [b9fcb6b](https://github.com/alberti42/The-Old-VPN-App/commit/b9fcb6b) docs(readme): subtitle in the title
+- [2259c61](https://github.com/alberti42/The-Old-VPN-App/commit/2259c61) docs(readme): plainer introduction, contributors in their own section
+- [059afd9](https://github.com/alberti42/The-Old-VPN-App/commit/059afd9) docs(readme): not all of the 12 pull requests are open
+- [76db3ba](https://github.com/alberti42/The-Old-VPN-App/commit/76db3ba) docs(readme): acknowledge the contributors
+- [73f0b84](https://github.com/alberti42/The-Old-VPN-App/commit/73f0b84) docs(readme): screenshot of several split tunnels at once
+- [c3b8555](https://github.com/alberti42/The-Old-VPN-App/commit/c3b8555) docs: use the new address of the repository
+- [92efe93](https://github.com/alberti42/The-Old-VPN-App/commit/92efe93) feat: use the new address of the repository
+- [14928d5](https://github.com/alberti42/The-Old-VPN-App/commit/14928d5) docs(changelog): the wings of the butterfly in the menu bar
+- [2944477](https://github.com/alberti42/The-Old-VPN-App/commit/2944477) feat(macos): the butterfly flaps its wings while a tunnel connects
+- [36dc165](https://github.com/alberti42/The-Old-VPN-App/commit/36dc165) docs: the butterfly icon; remove the screenshot with the old one
+- [25376f8](https://github.com/alberti42/The-Old-VPN-App/commit/25376f8) feat(macos): butterfly icons instead of the WireGuard logo
+- [6ddb994](https://github.com/alberti42/The-Old-VPN-App/commit/6ddb994) docs: rename the app to The Old VPN App
+- [aa3bb03](https://github.com/alberti42/The-Old-VPN-App/commit/aa3bb03) feat(macos): rename the app to The Old VPN App
+- [1497f26](https://github.com/alberti42/The-Old-VPN-App/commit/1497f26) docs(changelog): link the contributors' GitHub accounts
+- [f35805b](https://github.com/alberti42/The-Old-VPN-App/commit/f35805b) Release v2.2.0-beta.1 (automatic appcast update)
+- [890de95](https://github.com/alberti42/The-Old-VPN-App/commit/890de95) Version bump to v2.2.0-beta.1 (build 33)
+- [ffd3c22](https://github.com/alberti42/The-Old-VPN-App/commit/ffd3c22) ci: releases no longer have the beta label
+- [bc8cc89](https://github.com/alberti42/The-Old-VPN-App/commit/bc8cc89) fix(release): compare a release with the previous release, betas included
+- [8b23102](https://github.com/alberti42/The-Old-VPN-App/commit/8b23102) docs(readme): DNS servers must be in AllowedIPs
+- [ac57387](https://github.com/alberti42/The-Old-VPN-App/commit/ac57387) docs: DNSMatchDomains replaces the Split DNS checkbox
+- [6e99489](https://github.com/alberti42/The-Old-VPN-App/commit/6e99489) feat(macos): warn when DNSMatchDomains is saved without a DNS server
+- [aeae87a](https://github.com/alberti42/The-Old-VPN-App/commit/aeae87a) fix(macos): list DNSMatchDomains among the valid keys in the error message
+- [4f2e1e3](https://github.com/alberti42/The-Old-VPN-App/commit/4f2e1e3) refactor(kit): remove trailing whitespace
+- [c1f64a0](https://github.com/alberti42/The-Old-VPN-App/commit/c1f64a0) feat(macos): option to export files that the official WireGuard accepts
+- [22ac149](https://github.com/alberti42/The-Old-VPN-App/commit/22ac149) feat(shared): convert the Split DNS checkbox to DNSMatchDomains
+- [54b5682](https://github.com/alberti42/The-Old-VPN-App/commit/54b5682) fix: ignore empty entries in DNSMatchDomains
+- [80bdf58](https://github.com/alberti42/The-Old-VPN-App/commit/80bdf58) Add DNSMatchDomains property to Interface
+- [5c3047d](https://github.com/alberti42/The-Old-VPN-App/commit/5c3047d) refactor: remove the Split DNS checkbox
+- [aedd918](https://github.com/alberti42/The-Old-VPN-App/commit/aedd918) docs(changelog): stop timeout, DNS off the adapter queue, Go log
+- [e5c8494](https://github.com/alberti42/The-Old-VPN-App/commit/e5c8494) fix(kit): keep the Go log when one of several adapters is deallocated
+- [3a6541a](https://github.com/alberti42/The-Old-VPN-App/commit/3a6541a) fix: keep DNS off the adapter's queue and time out a stop after 15 s
+- [5ada76a](https://github.com/alberti42/The-Old-VPN-App/commit/5ada76a) feat(kit): log the steps of a tunnel stop and stale utun claims
+- [91d7f56](https://github.com/alberti42/The-Old-VPN-App/commit/91d7f56) docs(changelog): utun claims keyed by interface name
+- [e3d7e36](https://github.com/alberti42/The-Old-VPN-App/commit/e3d7e36) fix(kit): key utun claims by interface name and drop stale claims
+- [a23916f](https://github.com/alberti42/The-Old-VPN-App/commit/a23916f) docs(changelog): one section per release, from 2.0.0-beta.1 to 2.1.0-beta.1
+- [cef949d](https://github.com/alberti42/The-Old-VPN-App/commit/cef949d) fix(release): give every release its own CHANGELOG section
+- [d71f360](https://github.com/alberti42/The-Old-VPN-App/commit/d71f360) Release v2.1.0-beta.1 (automatic appcast update)
+
+**Full diff:** https://github.com/alberti42/The-Old-VPN-App/compare/v2.1.0-beta.1...v2.2.0
+            ]]></description>
+        </item>
+        <item>
             <title>2.2.0-beta.1</title>
             <pubDate>Tue, 22 Dec 2026 14:10:14 +0000</pubDate>
             <sparkle:version>33</sparkle:version>
