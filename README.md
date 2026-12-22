@@ -1,12 +1,14 @@
-# WireGuard Fork for macOS
+# The Old VPN App for macOS
 
 [![notarized download](https://img.shields.io/github/actions/workflow/status/alberti42/wireguard-apple/verify-release.yml?branch=main&label=notarized%20download&logo=apple)](https://github.com/alberti42/wireguard-apple/actions/workflows/verify-release.yml)
 
-This is a fork of [WireGuard for iOS and macOS](https://git.zx2c4.com/wireguard-apple), continued for macOS from upstream version 1.0.16 (tag `1.0.16-27`, 2023-02-15), the last upstream commit. It is not affiliated with or endorsed by the WireGuard project. WireGuard is a registered trademark of Jason A. Donenfeld.
+**The Old VPN App** is the macOS app you already know, kept up to date. It continues the code of [wireguard-apple](https://git.zx2c4.com/wireguard-apple) from version 1.0.16 (tag `1.0.16-27`, 2023-02-15), the last upstream commit, and adds what its users were missing, such as split DNS, several tunnels at once, and tunnels inside another VPN.
 
-## Releases are betas
+It is free and not commercial, and it is not meant to compete with the original app. If development of the original resumes and these features are included, this fork will be retired.
 
-All releases are betas (`vX.Y.Z-beta.N`) while the name of the project is not defined yet. The name may change before the first release. The betas are published as normal GitHub releases, so the newest one is shown as "Latest".
+It was called "WireGuard Fork" until version 2.2.0-beta.1, and was renamed at the request of the trademark owner. It is not affiliated with or endorsed by the WireGuard project. WireGuard is a registered trademark of Jason A. Donenfeld.
+
+## Releases and updates
 
 **Check for Updates…** in the app's menu checks at once. **Notify on New Updates**, off by default, makes the app check once a week and tell you when it finds an update. The app installs an update only when you click **Install Update**. It verifies every update with the EdDSA key built into the app before installing it, and then asks macOS to replace the system extension.
 
@@ -14,7 +16,7 @@ Above the release notes, the update window reminds you to review the update befo
 
 <img src="docs/update-window.png" width="594" alt="The update window, with the reminder above the release notes">
 
-Download the ZIP from the [releases](https://github.com/alberti42/wireguard-apple/releases), unpack it and move `WireGuard Fork.app` to /Applications. The app is signed with Developer ID and notarized.
+Download the ZIP from the [releases](https://github.com/alberti42/wireguard-apple/releases), unpack it and move `The Old VPN App.app` to /Applications. If you already use the app under its earlier name, WireGuard Fork, update it with **Check for Updates…** in its menu instead: both have the same bundle ID and must not be installed side by side. The app is signed with Developer ID and notarized.
 
 ## Verifying a download
 
@@ -23,9 +25,9 @@ A VPN app handles your private keys and your traffic, so check that the app you 
 1. Check the attestation, with the [GitHub CLI](https://cli.github.com) (`brew install gh`). Replace the tag with the one you downloaded:
 
    ```sh
-   gh attestation verify WireGuard-Fork.zip --repo alberti42/wireguard-apple \
+   gh attestation verify The-Old-VPN-App.zip --repo alberti42/wireguard-apple \
      --signer-workflow alberti42/wireguard-apple/.github/workflows/draft-release.yml \
-     --source-ref refs/tags/v2.0.0-beta.1
+     --source-ref refs/tags/v2.2.0
    ```
 
    It fails unless the ZIP was built by that workflow from that tag. With `--format json`, it prints the commit (`sourceRepositoryDigest`) and the workflow run (`runInvocationURI`); the source of that commit is the source of your download.
@@ -33,9 +35,9 @@ A VPN app handles your private keys and your traffic, so check that the app you 
 2. Check the signature and the notarization, after unpacking:
 
    ```sh
-   codesign --verify --deep --strict "WireGuard Fork.app"
-   codesign -dv "WireGuard Fork.app" 2>&1 | grep TeamIdentifier      # TeamIdentifier=9V3X7C8VCK
-   spctl --assess --type execute --verbose=4 "WireGuard Fork.app"    # source=Notarized Developer ID
+   codesign --verify --deep --strict "The Old VPN App.app"
+   codesign -dv "The Old VPN App.app" 2>&1 | grep TeamIdentifier      # TeamIdentifier=9V3X7C8VCK
+   spctl --assess --type execute --verbose=4 "The Old VPN App.app"    # source=Notarized Developer ID
    ```
 
 The [Verify Published Release](https://github.com/alberti42/wireguard-apple/actions/workflows/verify-release.yml) workflow runs the same checks on the latest published release every week; the badge above shows its result.
@@ -109,7 +111,7 @@ How each client handles the two setups this fork was made for: a WireGuard tunne
 
 | Client | Tunnel inside another VPN | Several tunnels at once |
 |---|---|---|
-| WireGuard Fork | yes | yes |
+| The Old VPN App | yes | yes |
 | WireGuard (App Store) | no | no |
 | Passepartout | no | no |
 | WireGuide | not yet tested | not yet tested |
@@ -133,10 +135,10 @@ Version 1.0.16 (27), the official app. With eduVPN connected, the routing table 
 
 ## Releasing
 
-Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html), and CHANGELOG.md follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
+Version numbers follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) loosely, and CHANGELOG.md follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
 1. Describe the changes under `[Unreleased]` in CHANGELOG.md.
-2. Run `bin/bump_version.sh v2.1.0-beta.1`. It sets the version and build number in `Sources/WireGuardApp/Config/Version.xcconfig`, moves the `[Unreleased]` entries of CHANGELOG.md under a section for the version, commits and tags. The draft release starts with that section.
+2. Run `bin/bump_version.sh v2.2.0`. It sets the version and build number in `Sources/WireGuardApp/Config/Version.xcconfig`, moves the `[Unreleased]` entries of CHANGELOG.md under a section for the version, commits and tags. The draft release starts with that section.
 3. Push the branch and the tag. `.github/workflows/draft-release.yml` builds the app, signs it with Developer ID (`Scripts/sign-developer-id.sh`), notarizes it and creates a draft release.
 4. Test the draft's ZIP, then publish the draft. `.github/workflows/publish-release.yml` then adds the release to the update feed `Releases/appcast.xml` and commits it to `main`; pull before the next commit.
 

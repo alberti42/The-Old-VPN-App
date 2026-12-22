@@ -2,9 +2,15 @@
 
 All notable changes to this fork of WireGuard for macOS are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The fork starts from upstream WireGuard 1.0.16 (build 27), tag `1.0.16-27` of https://git.zx2c4.com/wireguard-apple; earlier versions are upstream's.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) loosely. The fork starts from upstream WireGuard 1.0.16 (build 27), tag `1.0.16-27` of https://git.zx2c4.com/wireguard-apple; earlier versions are upstream's.
 
 ## [Unreleased]
+
+### Changed
+
+- The app is called **The Old VPN App**. It was renamed at the request of the owner of the WireGuard trademark. The bundle ID and the update feed are the same, so tunnels are kept and updates continue.
+- The release ZIP is called `The-Old-VPN-App.zip`.
+- Releases no longer have the beta label.
 
 ## [2.2.0-beta.1] - 2026-12-22
 
