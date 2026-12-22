@@ -6,6 +6,60 @@
         <description>Updates of WireGuard Fork. .github/workflows/publish-release.yml adds an item for each published release.</description>
         <language>en</language>
         <item>
+            <title>2.2.0-beta.1</title>
+            <pubDate>Tue, 22 Dec 2026 14:10:14 +0000</pubDate>
+            <sparkle:version>33</sparkle:version>
+            <sparkle:shortVersionString>2.2.0-beta.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/alberti42/wireguard-apple/releases/download/v2.2.0-beta.1/WireGuard-Fork.zip" length="5129497" type="application/octet-stream" sparkle:edSignature="K5Fmf235647cyEHDxXp9tFVvnSLAP/qyEibfReVfxN8AArAfkmV7PvsZuBbRBSII3mXL7IdRmJySuv8BTCQIDg=="/>
+        
+            <description sparkle:format="markdown"><![CDATA[
+### Added
+
+- `DNSMatchDomains` in the `[Interface]` section: macOS sends only queries for names under these domains to the tunnel's DNS servers ([#11](https://github.com/WireGuard/wireguard-apple/pull/11), by @fhriley, based on the work of @slarew). The official WireGuard apps, `wg-quick` and earlier versions of this fork reject files that contain it. Without a DNS server in `DNS` it has no effect, and the editor says so when you save the tunnel.
+- The export dialog has the option **Comment out settings that the official WireGuard rejects**.
+
+### Changed
+
+- In tunnels without `DNSMatchDomains`, search domains in `DNS` are also passed to macOS as match domains, so that macOS completes short names with them ([#11](https://github.com/WireGuard/wireguard-apple/pull/11)).
+
+### Removed
+
+- The **Split DNS** checkbox; `DNSMatchDomains` replaces it. At launch, the app adds `DNSMatchDomains` to the tunnels that had the checkbox on. Start such a tunnel once from the app after the update: until then, a start by macOS, for example on demand, uses the extension's earlier copy of the configuration and sends all queries to the tunnel's DNS servers.
+
+### Fixed
+
+- A tunnel no longer stays connected without carrying traffic after the extension had run for several sessions: the extension no longer skips the utun device of a session because an earlier session left a claim on the same descriptor number.
+- A tunnel stops within 15 seconds after a network change. The extension resolves the endpoint hostnames after a network change without delaying a stop. If a stop takes longer than 15 seconds, the extension reports the tunnel as stopped and, if no other tunnel is active, exits, which closes the utun devices of earlier sessions. A tunnel stopped while it is starting gives up its start once the endpoint hostname is resolved.
+- The tunnel log keeps the lines of the Go bridge when one of several running tunnels stops. Until now, they were missing until the next tunnel started.
+
+## Commits since v2.1.0-beta.1
+
+- [890de95](https://github.com/alberti42/wireguard-apple/commit/890de95) Version bump to v2.2.0-beta.1 (build 33)
+- [8b23102](https://github.com/alberti42/wireguard-apple/commit/8b23102) docs(readme): DNS servers must be in AllowedIPs
+- [ac57387](https://github.com/alberti42/wireguard-apple/commit/ac57387) docs: DNSMatchDomains replaces the Split DNS checkbox
+- [6e99489](https://github.com/alberti42/wireguard-apple/commit/6e99489) feat(macos): warn when DNSMatchDomains is saved without a DNS server
+- [aeae87a](https://github.com/alberti42/wireguard-apple/commit/aeae87a) fix(macos): list DNSMatchDomains among the valid keys in the error message
+- [4f2e1e3](https://github.com/alberti42/wireguard-apple/commit/4f2e1e3) refactor(kit): remove trailing whitespace
+- [c1f64a0](https://github.com/alberti42/wireguard-apple/commit/c1f64a0) feat(macos): option to export files that the official WireGuard accepts
+- [22ac149](https://github.com/alberti42/wireguard-apple/commit/22ac149) feat(shared): convert the Split DNS checkbox to DNSMatchDomains
+- [54b5682](https://github.com/alberti42/wireguard-apple/commit/54b5682) fix: ignore empty entries in DNSMatchDomains
+- [80bdf58](https://github.com/alberti42/wireguard-apple/commit/80bdf58) Add DNSMatchDomains property to Interface
+- [5c3047d](https://github.com/alberti42/wireguard-apple/commit/5c3047d) refactor: remove the Split DNS checkbox
+- [aedd918](https://github.com/alberti42/wireguard-apple/commit/aedd918) docs(changelog): stop timeout, DNS off the adapter queue, Go log
+- [e5c8494](https://github.com/alberti42/wireguard-apple/commit/e5c8494) fix(kit): keep the Go log when one of several adapters is deallocated
+- [3a6541a](https://github.com/alberti42/wireguard-apple/commit/3a6541a) fix: keep DNS off the adapter's queue and time out a stop after 15 s
+- [5ada76a](https://github.com/alberti42/wireguard-apple/commit/5ada76a) feat(kit): log the steps of a tunnel stop and stale utun claims
+- [91d7f56](https://github.com/alberti42/wireguard-apple/commit/91d7f56) docs(changelog): utun claims keyed by interface name
+- [e3d7e36](https://github.com/alberti42/wireguard-apple/commit/e3d7e36) fix(kit): key utun claims by interface name and drop stale claims
+- [a23916f](https://github.com/alberti42/wireguard-apple/commit/a23916f) docs(changelog): one section per release, from 2.0.0-beta.1 to 2.1.0-beta.1
+- [cef949d](https://github.com/alberti42/wireguard-apple/commit/cef949d) fix(release): give every release its own CHANGELOG section
+- [d71f360](https://github.com/alberti42/wireguard-apple/commit/d71f360) Release v2.1.0-beta.1 (automatic appcast update)
+
+**Full diff:** https://github.com/alberti42/wireguard-apple/compare/v2.1.0-beta.1...v2.2.0-beta.1
+            ]]></description>
+        </item>
+        <item>
             <title>2.1.0-beta.1</title>
             <pubDate>Sun, 06 Dec 2026 09:46:30 +0000</pubDate>
             <sparkle:version>32</sparkle:version>
