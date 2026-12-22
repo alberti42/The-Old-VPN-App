@@ -411,7 +411,7 @@
 "macAlertMTUInvalid (%@)" = "MTU ‘%@’ is invalid.";
 
 "macAlertUnrecognizedInterfaceKey (%@)" = "Interface contains unrecognized key ‘%@’";
-"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’ and ‘MTU’.";
+"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’, ‘DNSMatchDomains’ and ‘MTU’.";
 
 "macAlertPublicKeyInvalid" = "Public key is invalid";
 "macAlertPreSharedKeyInvalid" = "Preshared key is invalid";
