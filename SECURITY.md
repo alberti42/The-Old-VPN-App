@@ -2,13 +2,13 @@
 
 ## Supported versions
 
-Only the latest release receives fixes. While the name of the project is not defined, all releases are pre-releases (`vX.Y.Z-beta.N`); the latest of them is supported.
+Only the latest release receives fixes.
 
 ## Reporting a vulnerability
 
 Report a vulnerability privately through GitHub: open the [Security tab](https://github.com/alberti42/wireguard-apple/security) of this repository and choose **Report a vulnerability**. Do not open a public issue for a vulnerability.
 
-Include the app version (WireGuard Fork → About), the macOS version, and the steps to reproduce the problem.
+Include the app version (The Old VPN App → About), the macOS version, and the steps to reproduce the problem.
 
 A vulnerability in the WireGuard protocol or in `wireguard-go`, which this app uses unchanged, belongs to the WireGuard project: report it as described at https://www.wireguard.com.
 

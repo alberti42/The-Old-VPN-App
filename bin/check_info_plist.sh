@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# check_info_plist.sh — Check the Info.plist of a built WireGuard.app.
+# check_info_plist.sh — Check the Info.plist of the built app.
 #
 # Usage:
-#   bin/check_info_plist.sh build-dist/Build/Products/Release/WireGuard.app
+#   bin/check_info_plist.sh "build-dist/Build/Products/Release/The Old VPN App.app"
 #
 # Fails if a value differs from the one below:
 #   - CFBundleIdentifier, SUFeedURL and SUPublicEDKey: installed copies depend

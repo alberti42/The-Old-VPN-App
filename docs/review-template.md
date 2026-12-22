@@ -1,4 +1,4 @@
-# Review of WireGuard Fork
+# Review of The Old VPN App
 
 <!-- Copy this file into a gist of your own (https://gist.github.com), fill it
      in, and link the gist in an issue with the Review template:
@@ -31,8 +31,8 @@
 <!-- Problems, questions, or "nothing to report". -->
 
 **The release download** (optional)
-<!-- Did the SHA-256 of WireGuard-Fork.zip match the digest on the release page,
-     and did `gh attestation verify WireGuard-Fork.zip --repo alberti42/wireguard-apple`
+<!-- Did the SHA-256 of The-Old-VPN-App.zip match the digest on the release page,
+     and did `gh attestation verify The-Old-VPN-App.zip --repo alberti42/wireguard-apple`
      succeed? -->
 
 **About me** (optional)

@@ -30,7 +30,7 @@ on:
 
 env:
   APP_ID_MACOS: io.alberti42.wireguard.macos
-  ZIP: WireGuard-Fork.zip
+  ZIP: The-Old-VPN-App.zip
 
 jobs:
   release:
@@ -133,7 +133,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build \
             2>&1 | xcpretty
-          APP="build-dist/Build/Products/Release/WireGuard.app"
+          APP="build-dist/Build/Products/Release/The Old VPN App.app"
           test -d "$APP"
           echo "path=$APP" >> "$GITHUB_OUTPUT"
 
@@ -158,13 +158,6 @@ jobs:
           APP_PASS: ${{ secrets.NOTARIZATION_PASSWORD }}
         run: |
           APP="${{ steps.app.outputs.path }}"
-          # The app is renamed in the ZIP, so that it does not take the place
-          # of the App Store's WireGuard.app in /Applications.
-          STAGE="$RUNNER_TEMP/stage"
-          mkdir -p "$STAGE"
-          ditto "$APP" "$STAGE/WireGuard Fork.app"
-          APP="$STAGE/WireGuard Fork.app"
-
           ditto -c -k --keepParent "$APP" "$ZIP"
           xcrun notarytool submit "$ZIP" \
             --apple-id "$APPLE_ID" \
@@ -181,7 +174,7 @@ jobs:
 
       # ── Build provenance ──────────────────────────────────────────────────────
       # To verify a downloaded ZIP:
-      #   gh attestation verify WireGuard-Fork.zip --repo alberti42/wireguard-apple
+      #   gh attestation verify The-Old-VPN-App.zip --repo alberti42/wireguard-apple
       - name: Attest build provenance
         uses: actions/attest@v4
         with:
