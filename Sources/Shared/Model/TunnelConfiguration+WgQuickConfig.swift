@@ -144,7 +144,7 @@ extension TunnelConfiguration {
         if !interface.dnsMatchDomains.isEmpty {
             let dnsMatchString = interface.dnsMatchDomains.joined(separator: ", ")
             if commentingOutForkKeys {
-                output.append("# WireGuard Fork only: use the DNS servers above only for names under these domains.\n# ")
+                output.append("# The Old VPN App only: use the DNS servers above only for names under these domains.\n# ")
             }
             output.append("DNSMatchDomains = \(dnsMatchString)\n")
         }

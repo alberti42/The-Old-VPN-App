@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Signs WireGuard.app for distribution with Developer ID, after a build with
+# Signs The Old VPN App.app for distribution with Developer ID, after a build with
 # CODE_SIGNING_ALLOWED=NO. Embeds the two Developer ID provisioning profiles
 # and signs, from the inside out: Sparkle's helpers and framework, the login
 # item helper, the system extension, the app. Sparkle's parts keep their own
@@ -11,7 +11,7 @@
 # Team and app IDs come from Sources/WireGuardApp/Config/Developer.xcconfig.
 #
 # Usage: Scripts/sign-developer-id.sh APP IDENTITY APP_PROFILE EXTENSION_PROFILE
-#   e.g. Scripts/sign-developer-id.sh build/.../WireGuard.app \
+#   e.g. Scripts/sign-developer-id.sh "build/.../The Old VPN App.app" \
 #          "Developer ID Application: Andrea Alberti (9V3X7C8VCK)" app.provisionprofile ext.provisionprofile
 set -euo pipefail
 

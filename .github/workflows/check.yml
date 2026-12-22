@@ -47,4 +47,4 @@ jobs:
             build
 
       - name: Check Info.plist
-        run: bin/check_info_plist.sh build-dist/Build/Products/Release/WireGuard.app
+        run: bin/check_info_plist.sh "build-dist/Build/Products/Release/The Old VPN App.app"

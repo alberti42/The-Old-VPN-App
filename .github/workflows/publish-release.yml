@@ -4,7 +4,7 @@ name: Publish Release (Update Appcast)
 # pre-release was changed to a release" (GitHub webhook docs). Drafts created
 # by draft-release.yml are normal releases, betas included, so publishing one
 # starts this workflow. It:
-#   1. Downloads WireGuard-Fork.zip from the release assets.
+#   1. Downloads The-Old-VPN-App.zip from the release assets.
 #   2. Adds an item for it to the Sparkle appcast (Releases/appcast.xml), with
 #      the GitHub release asset as the download URL and the release notes.
 #   3. Commits only the updated appcast to main.
@@ -33,7 +33,7 @@ on:
 
 env:
   APP_ID_MACOS: io.alberti42.wireguard.macos
-  ZIP: WireGuard-Fork.zip
+  ZIP: The-Old-VPN-App.zip
 
 jobs:
   publish:
@@ -82,7 +82,7 @@ jobs:
           TAG:      ${{ steps.info.outputs.tag }}
         run: |
           # generate_appcast uses this filename to build the enclosure URL:
-          # https://github.com/<repo>/releases/download/<tag>/WireGuard-Fork.zip
+          # https://github.com/<repo>/releases/download/<tag>/The-Old-VPN-App.zip
           gh release download "$TAG" --pattern "$ZIP" --output "Releases/$ZIP"
 
       - name: Update Sparkle appcast

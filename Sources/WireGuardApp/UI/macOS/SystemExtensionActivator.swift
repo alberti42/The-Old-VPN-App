@@ -31,8 +31,8 @@ class SystemExtensionActivator: NSObject, OSSystemExtensionRequestDelegate {
 
     func requestNeedsUserApproval(_ request: OSSystemExtensionRequest) {
         wg_log(.info, staticMessage: "System extension needs approval in System Settings → General → Login Items & Extensions")
-        ErrorPresenter.showErrorAlert(title: "Allow the WireGuard system extension",
-                                      message: "Open System Settings → General → Login Items & Extensions → Network Extensions, and switch on WireGuard. Tunnels cannot start until then.",
+        ErrorPresenter.showErrorAlert(title: "Allow the system extension of The Old VPN App",
+                                      message: "Open System Settings → General → Login Items & Extensions → Network Extensions, and switch on The Old VPN App. Tunnels cannot start until then.",
                                       from: nil)
     }
 
@@ -49,7 +49,7 @@ class SystemExtensionActivator: NSObject, OSSystemExtensionRequestDelegate {
 
     func request(_ request: OSSystemExtensionRequest, didFailWithError error: Error) {
         wg_log(.error, message: "System extension activation failed: \(error.localizedDescription)")
-        ErrorPresenter.showErrorAlert(title: "Unable to install the WireGuard system extension",
+        ErrorPresenter.showErrorAlert(title: "Unable to install the system extension of The Old VPN App",
                                       message: "\(error.localizedDescription)\n\nmacOS installs system extensions only from apps in /Applications.",
                                       from: nil)
     }

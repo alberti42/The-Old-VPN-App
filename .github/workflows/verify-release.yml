@@ -1,6 +1,6 @@
 name: Verify Published Release
 
-# Checks the WireGuard-Fork.zip attached to the latest published release, the
+# Checks the ZIP attached to the latest published release, the
 # file users download, the way a user's Mac would:
 #   1. Build provenance: the ZIP was built by draft-release.yml from a tag.
 #   2. Code signature of the app and of its system extension: valid, and made
@@ -30,8 +30,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPO:     ${{ github.repository }}
       TEAM_ID:  9V3X7C8VCK
-      ZIP:      WireGuard-Fork.zip
-      APP:      extracted/WireGuard Fork.app
+      ZIP:      release.zip
 
     steps:
       - name: Download the latest release
@@ -42,7 +41,8 @@ jobs:
           TAG=$(gh release list --repo "$REPO" --exclude-drafts --limit 1 --json tagName -q '.[0].tagName')
           if [[ -z "$TAG" ]]; then echo "::error::No published release"; exit 1; fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          gh release download "$TAG" --repo "$REPO" --pattern "$ZIP"
+          # Up to v2.2.0-beta.1 the ZIP and the app had another name.
+          gh release download "$TAG" --repo "$REPO" --pattern '*.zip' --output "$ZIP"
           shasum -a 256 "$ZIP"
           echo "Latest release: $TAG"
 
@@ -59,7 +59,10 @@ jobs:
         run: |
           # ditto keeps the extended attributes that hold the stapled ticket.
           ditto -x -k "$ZIP" extracted
-          test -d "$APP"
+          APPS=(extracted/*.app)
+          test "${#APPS[@]}" = 1
+          test -d "${APPS[0]}"
+          echo "APP=${APPS[0]}" >> "$GITHUB_ENV"
 
       - name: Verify code signatures and team
         run: |
