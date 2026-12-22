@@ -211,6 +211,11 @@ class TunnelsListTableViewController: NSViewController {
             savePanel.prompt = tr("macSheetButtonExportZip")
             savePanel.nameFieldLabel = tr("macNameFieldExportZip")
             savePanel.nameFieldStringValue = "wireguard-export.zip"
+            let commentOutCheckbox = NSButton(checkboxWithTitle: tr("macExportCommentOutForkKeys"), target: nil, action: nil)
+            commentOutCheckbox.toolTip = tr("macExportCommentOutForkKeysTooltip")
+            let accessoryView = NSStackView(views: [commentOutCheckbox])
+            accessoryView.edgeInsets = NSEdgeInsets(top: 10, left: 20, bottom: 10, right: 20)
+            savePanel.accessoryView = accessoryView
             let tunnelsManager = self.tunnelsManager
             savePanel.beginSheetModal(for: window) { [weak tunnelsManager] response in
                 guard let tunnelsManager = tunnelsManager else { return }
@@ -218,7 +223,7 @@ class TunnelsListTableViewController: NSViewController {
                 guard let destinationURL = savePanel.url else { return }
                 let count = tunnelsManager.numberOfTunnels()
                 let tunnelConfigurations = (0 ..< count).compactMap { tunnelsManager.tunnel(at: $0).tunnelConfiguration }
-                ZipExporter.exportConfigFiles(tunnelConfigurations: tunnelConfigurations, to: destinationURL) { [weak self] error in
+                ZipExporter.exportConfigFiles(tunnelConfigurations: tunnelConfigurations, commentingOutForkKeys: commentOutCheckbox.state == .on, to: destinationURL) { [weak self] error in
                     if let error = error {
                         ErrorPresenter.showErrorAlert(error: error, from: self)
                         return

@@ -15,12 +15,10 @@ typealias EndpointResolutionResult = Result<(Endpoint, Endpoint), DNSResolutionE
 class PacketTunnelSettingsGenerator {
     let tunnelConfiguration: TunnelConfiguration
     private(set) var resolvedEndpoints: [Endpoint?]
-    let isSplitDNSEnabled: Bool
 
-    init(tunnelConfiguration: TunnelConfiguration, resolvedEndpoints: [Endpoint?], isSplitDNSEnabled: Bool = false) {
+    init(tunnelConfiguration: TunnelConfiguration, resolvedEndpoints: [Endpoint?]) {
         self.tunnelConfiguration = tunnelConfiguration
         self.resolvedEndpoints = resolvedEndpoints
-        self.isSplitDNSEnabled = isSplitDNSEnabled
     }
 
     func endpointUapiConfiguration() -> (String, [EndpointResolutionResult?]) {
@@ -89,15 +87,28 @@ class PacketTunnelSettingsGenerator {
             let dnsServerStrings = tunnelConfiguration.interface.dns.map { $0.stringRepresentation }
             let dnsSettings = NEDNSSettings(servers: dnsServerStrings)
             dnsSettings.searchDomains = tunnelConfiguration.interface.dnsSearch
+
             if !tunnelConfiguration.interface.dns.isEmpty {
-                let splitDNSMatchDomains = isSplitDNSEnabled ? tunnelConfiguration.interface.dnsSearch.filter { !$0.isEmpty } : []
-                if !splitDNSMatchDomains.isEmpty {
-                    // Use the tunnel's DNS only for the tunnel's search domains
-                    dnsSettings.matchDomains = splitDNSMatchDomains
+                dnsSettings.matchDomainsNoSearch = true
+                if tunnelConfiguration.interface.dnsMatchDomains.isEmpty {
+                    // Add "" so that all DNS queries must first go through the tunnel's DNS.
+                    // NEDNSSettings.searchDomains does not work so we add the searches to matchDomains,
+                    // which does work.
+                    dnsSettings.matchDomains = [""] + tunnelConfiguration.interface.dnsSearch
+                    dnsSettings.matchDomainsNoSearch = false
                 } else {
-                    dnsSettings.matchDomains = [""] // All DNS queries must first go through the tunnel's DNS
+                    // Don't add dnsSearch here because that would cause domains that aren't
+                    // in dnsMatchDomains to be matched.
+                    dnsSettings.matchDomains = tunnelConfiguration.interface.dnsMatchDomains
+                    for domain in tunnelConfiguration.interface.dnsMatchDomains {
+                        if tunnelConfiguration.interface.dnsSearch.contains(domain) {
+                            dnsSettings.matchDomainsNoSearch = false
+                            break
+                        }
+                    }
                 }
             }
+
             networkSettings.dnsSettings = dnsSettings
         }
 

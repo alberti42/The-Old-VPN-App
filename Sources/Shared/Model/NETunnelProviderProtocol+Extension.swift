@@ -12,21 +12,6 @@ enum PacketTunnelProviderError: String, Error {
 }
 
 extension NETunnelProviderProtocol {
-    private static let splitDNSKey = "SplitDNS"
-
-    /// When enabled, the tunnel's DNS servers are used only for the tunnel's
-    /// DNS search domains rather than for all queries on the system.
-    var isSplitDNSEnabled: Bool {
-        get {
-            return providerConfiguration?[Self.splitDNSKey] as? Bool ?? false
-        }
-        set {
-            var configuration = providerConfiguration ?? [:]
-            configuration[Self.splitDNSKey] = newValue
-            providerConfiguration = configuration
-        }
-    }
-
     convenience init?(tunnelConfiguration: TunnelConfiguration, previouslyFrom old: NEVPNProtocol? = nil) {
         self.init()
 
@@ -40,9 +25,6 @@ extension NETunnelProviderProtocol {
         #if os(macOS)
         providerConfiguration = ["UID": getuid()]
         #endif
-        if let old = old as? NETunnelProviderProtocol, old.isSplitDNSEnabled {
-            isSplitDNSEnabled = true
-        }
 
         let endpoints = tunnelConfiguration.peers.compactMap { $0.endpoint }
         if endpoints.count == 1 {
@@ -75,14 +57,31 @@ extension NETunnelProviderProtocol {
         return Keychain.verifyReference(called: ref)
     }
 
+    /// Versions 2.0.0-beta.2 to 2.1.0-beta.1 had a Split DNS checkbox, stored in
+    /// `providerConfiguration`, that used the search domains as match domains.
+    /// Writes them to the configuration as DNSMatchDomains instead. The keychain
+    /// item is updated in place, so that `passwordReference` stays valid.
+    private func migrateSplitDNSIfNeeded(called name: String) -> Bool {
+        guard providerConfiguration?["SplitDNS"] as? Bool == true,
+              let ref = passwordReference,
+              let tunnelConfiguration = asTunnelConfiguration(called: name) else { return false }
+        if tunnelConfiguration.interface.dnsMatchDomains.isEmpty {
+            wg_log(.info, message: "Migrating Split DNS to DNSMatchDomains for '\(name)'")
+            tunnelConfiguration.interface.dnsMatchDomains = tunnelConfiguration.interface.dnsSearch.filter { !$0.isEmpty }
+            guard Keychain.updateReference(called: ref, containing: tunnelConfiguration.asWgQuickConfig()) else { return false }
+        }
+        providerConfiguration?["SplitDNS"] = nil
+        return true
+    }
+
     @discardableResult
     func migrateConfigurationIfNeeded(called name: String) -> Bool {
+        if migrateSplitDNSIfNeeded(called: name) { return true }
         /* This is how we did things before we switched to putting items
          * in the keychain. But it's still useful to keep the migration
          * around so that .mobileconfig files are easier.
          */
         if let oldConfig = providerConfiguration?["WgQuickConfig"] as? String {
-            let wasSplitDNSEnabled = isSplitDNSEnabled
             #if os(macOS)
             providerConfiguration = ["UID": getuid()]
             #elseif os(iOS)
@@ -90,9 +89,6 @@ extension NETunnelProviderProtocol {
             #else
             #error("Unimplemented")
             #endif
-            if wasSplitDNSEnabled {
-                isSplitDNSEnabled = true
-            }
             guard passwordReference == nil else { return true }
             wg_log(.info, message: "Migrating tunnel configuration '\(name)'")
             passwordReference = Keychain.makeReference(containing: oldConfig, called: name)
@@ -100,11 +96,7 @@ extension NETunnelProviderProtocol {
         }
         #if os(macOS)
         if passwordReference != nil && providerConfiguration?["UID"] == nil && verifyConfigurationReference() {
-            let wasSplitDNSEnabled = isSplitDNSEnabled
             providerConfiguration = ["UID": getuid()]
-            if wasSplitDNSEnabled {
-                isSplitDNSEnabled = true
-            }
             return true
         }
         #elseif os(iOS)

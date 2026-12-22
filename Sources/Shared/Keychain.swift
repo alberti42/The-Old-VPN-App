@@ -75,6 +75,16 @@ class Keychain {
         return ref as? Data
     }
 
+    /// Replaces the content of an item and keeps its reference.
+    static func updateReference(called ref: Data, containing value: String) -> Bool {
+        let ret = SecItemUpdate([kSecValuePersistentRef: ref] as CFDictionary,
+                                [kSecValueData: Data(value.utf8)] as CFDictionary)
+        if ret != errSecSuccess {
+            wg_log(.error, message: "Unable to update config in keychain: \(ret)")
+        }
+        return ret == errSecSuccess
+    }
+
     static func deleteReference(called ref: Data) {
         let ret = SecItemDelete([kSecValuePersistentRef: ref] as CFDictionary)
         if ret != errSecSuccess {

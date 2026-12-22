@@ -83,6 +83,7 @@
 "tunnelInterfaceListenPort" = "Listen port";
 "tunnelInterfaceMTU" = "MTU";
 "tunnelInterfaceDNS" = "DNS servers";
+"tunnelInterfaceDNSMatchDomains" = "DNS match domains";
 "tunnelInterfaceStatus" = "Status";
 
 "tunnelSectionTitlePeer" = "Peer";
@@ -96,12 +97,6 @@
 "tunnelPeerTxBytes" = "Data sent";
 "tunnelPeerLastHandshakeTime" = "Latest handshake";
 "tunnelPeerExcludePrivateIPs" = "Exclude private IPs";
-
-"tunnelSectionTitleSplitDNS" = "DNS";
-"tunnelEditSplitDNS" = "Split DNS";
-"tunnelEditSplitDNSTooltip" = "Use the tunnel's DNS servers only for the tunnel's DNS search domains, instead of for all queries on the system.";
-"alertSplitDNSRequiresSearchDomainsTitle" = "Split DNS requires DNS servers and search domains";
-"alertSplitDNSRequiresSearchDomainsMessage" = "To use split DNS, list both the DNS servers and the domains to route through them in the tunnel's DNS entry, e.g.: 'DNS = 10.0.0.53, corp.example.com'";
 
 "tunnelSectionTitleOnDemand" = "On-Demand Activation";
 
@@ -378,6 +373,8 @@
 
 "macNameFieldExportZip" = "Export tunnels to:";
 "macSheetButtonExportZip" = "Save";
+"macExportCommentOutForkKeys" = "Comment out settings that the official WireGuard rejects";
+"macExportCommentOutForkKeysTooltip" = "The official WireGuard apps and wg-quick reject files that contain DNSMatchDomains. Without it, all DNS queries go to the tunnel's DNS servers.";
 
 "macButtonDeleteTunnels (%d)" = "Delete %d tunnels";
 
@@ -412,9 +409,11 @@
 "macAlertAddressInvalid (%@)" = "Address ‘%@’ is invalid.";
 "macAlertDNSInvalid (%@)" = "DNS ‘%@’ is invalid.";
 "macAlertMTUInvalid (%@)" = "MTU ‘%@’ is invalid.";
+"macAlertDNSMatchDomainsWithoutServerTitle" = "DNSMatchDomains has no effect without a DNS server";
+"macAlertDNSMatchDomainsWithoutServerMessage" = "The tunnel is saved. To resolve these domains through the tunnel, add the address of a DNS server to the tunnel's DNS entry, e.g.: 'DNS = 10.0.0.53'";
 
 "macAlertUnrecognizedInterfaceKey (%@)" = "Interface contains unrecognized key ‘%@’";
-"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’ and ‘MTU’.";
+"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’, ‘DNSMatchDomains’ and ‘MTU’.";
 
 "macAlertPublicKeyInvalid" = "Public key is invalid";
 "macAlertPreSharedKeyInvalid" = "Preshared key is invalid";

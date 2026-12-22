@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `DNSMatchDomains` in the `[Interface]` section: macOS sends only queries for names under these domains to the tunnel's DNS servers ([#11](https://github.com/WireGuard/wireguard-apple/pull/11), by Frank Riley, based on the work of Stephen Larew). The official WireGuard apps, `wg-quick` and earlier versions of this fork reject files that contain it. Without a DNS server in `DNS` it has no effect, and the editor says so when you save the tunnel.
+- The export dialog has the option **Comment out settings that the official WireGuard rejects**.
+
+### Changed
+
+- In tunnels without `DNSMatchDomains`, search domains in `DNS` are also passed to macOS as match domains, so that macOS completes short names with them ([#11](https://github.com/WireGuard/wireguard-apple/pull/11)).
+
+### Removed
+
+- The **Split DNS** checkbox; `DNSMatchDomains` replaces it. At launch, the app adds `DNSMatchDomains` to the tunnels that had the checkbox on. Start such a tunnel once from the app after the update: until then, a start by macOS, for example on demand, uses the extension's earlier copy of the configuration and sends all queries to the tunnel's DNS servers.
+
 ### Fixed
 
 - A tunnel no longer stays connected without carrying traffic after the extension had run for several sessions: the extension no longer skips the utun device of a session because an earlier session left a claim on the same descriptor number.
