@@ -37,8 +37,7 @@ jobs:
       - name: Download the latest release
         id: rel
         run: |
-          # The latest published release, pre-releases included: all releases
-          # are pre-releases while the name of the project is not defined.
+          # The latest published release, pre-releases included.
           TAG=$(gh release list --repo "$REPO" --exclude-drafts --limit 1 --json tagName -q '.[0].tagName')
           if [[ -z "$TAG" ]]; then echo "::error::No published release"; exit 1; fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
