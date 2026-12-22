@@ -6,6 +6,10 @@
 
 **The Old VPN App** is the macOS app you already know, kept up to date. It continues the code of [wireguard-apple](https://git.zx2c4.com/wireguard-apple) from version 1.0.16 (tag `1.0.16-27`, 2023-02-15), the last upstream commit, and adds what its users were missing, such as split DNS, several tunnels at once, and tunnels inside another VPN.
 
+<img src="docs/manage-tunnels.png" width="729" alt="The Manage Tunnels window with three split tunnels active at the same time; keys and addresses are covered">
+
+Three split tunnels active at the same time. Each one carries only the traffic for its allowed IPs, and its DNS servers answer only for its match domains.
+
 It is free and not commercial, and it is not meant to compete with the original app. If development of the original resumes and these features are included, this fork will be retired.
 
 It was called "WireGuard Fork" until version 2.2.0-beta.1, and was renamed at the request of the trademark owner. It is not affiliated with or endorsed by the WireGuard project. WireGuard is a registered trademark of Jason A. Donenfeld.
