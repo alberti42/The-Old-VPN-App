@@ -40,7 +40,7 @@ class TunnelsListTableViewController: NSViewController {
         return button
     }()
 
-    let removeButton: NSButton = {
+    lazy var removeButton: NSButton = {
         let image = NSImage(named: NSImage.removeTemplateName)!
         let button = NSButton(image: image, target: self, action: #selector(handleRemoveTunnelAction))
         button.bezelStyle = .smallSquare
@@ -129,7 +129,8 @@ class TunnelsListTableViewController: NSViewController {
         ])
 
         NSLayoutConstraint.activate([
-            containerView.widthAnchor.constraint(equalToConstant: 180),
+            containerView.widthAnchor.constraint(greaterThanOrEqualToConstant: 150),
+            containerView.widthAnchor.constraint(lessThanOrEqualToConstant: 500),
             containerView.heightAnchor.constraint(greaterThanOrEqualToConstant: 120)
         ])
 

@@ -2,7 +2,6 @@
 // Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
 // Generic alert action names
 
-
 "actionOK" = "Aceptar";
 "actionCancel" = "Cancelar";
 "actionSave" = "Guardar";
@@ -55,9 +54,10 @@
 "tunnelStatusRestarting" = "Reiniciando";
 "tunnelStatusWaiting" = "Esperando";
 
-"macToggleStatusButtonActivate" = "Activo";
+"macToggleStatusButtonActivate" = "Activar";
 "macToggleStatusButtonActivating" = "Activando…";
 "macToggleStatusButtonDeactivate" = "Desactivar";
+"macToggleStatusButtonDeactivateAll" = "Desactivar todos";
 "macToggleStatusButtonDeactivating" = "Desactivando…";
 "macToggleStatusButtonReasserting" = "Reactivando…";
 "macToggleStatusButtonRestarting" = "Reiniciando…";
@@ -86,6 +86,11 @@
 "tunnelPeerTxBytes" = "Datos enviados";
 "tunnelPeerLastHandshakeTime" = "Último saludo de manos";
 "tunnelPeerExcludePrivateIPs" = "Excluir direcciones privadas";
+"tunnelSectionTitleSplitDNS" = "DNS";
+"tunnelEditSplitDNS" = "DNS dividido";
+"tunnelEditSplitDNSTooltip" = "Usar los servidores DNS del túnel solo para sus dominios de búsqueda, en lugar de para todas las consultas del sistema.";
+"alertSplitDNSRequiresSearchDomainsTitle" = "El DNS dividido requiere servidores DNS y dominios de búsqueda";
+"alertSplitDNSRequiresSearchDomainsMessage" = "Para usar el DNS dividido, indica en la entrada DNS del túnel tanto los servidores DNS como los dominios que se resolverán a través de ellos, p. ej.: 'DNS = 10.0.0.53, corp.example.com'";
 
 "tunnelSectionTitleOnDemand" = "Activación bajo demanda";
 
@@ -266,6 +271,22 @@
 "macMenuImportTunnels" = "Importar túnel(es) desde archivo";
 "macMenuViewLog" = "Ver registro";
 "macMenuAbout" = "Acerca de WireGuard";
+"macMenuCheckForUpdates" = "Buscar actualizaciones…";
+"macMenuUpdateAvailable (%@)" = "Actualización a %@ disponible…";
+"macMenuNotifyOnNewUpdates" = "Avisar de nuevas actualizaciones";
+"macUpdateReminderTitle" = "Antes de instalar, tómate tu tiempo.";
+"macUpdateReminderReview" = "Revisa los cambios tú mismo o pide a un agente de IA que revise su seguridad:";
+"macUpdateReminderCommitsLink" = "todos los commits de esta actualización, en GitHub";
+"macUpdateReminderCommitTitles" = "Los títulos de los commits siguen Conventional Commits: feat y fix cambian el código; docs, solo la documentación.";
+"macUpdateReminderShare" = "Si revisas esta actualización, tú solo o con un agente de IA, otros usuarios pueden aprovecharlo: escribe tu revisión en un";
+"macUpdateReminderGistLink" = "gist propio";
+"macUpdateReminderShareAnd" = "y enlázalo en una";
+"macUpdateReminderIssueLink" = "issue de revisión";
+"macUpdateReminderThanks" = "¡Gracias!";
+"macUpdateReminderManual" = "Para instalarla desde GitHub, pulsa Recordármelo más tarde, sal de la aplicación y descárgala desde la";
+"macUpdateReminderReleaseLink" = "página de la versión";
+"macUpdateReminderVerify" = "Con gh puedes comprobar que la aplicación descargada es la compilada a partir del código de este repositorio:";
+"macUpdateReminderVerifyLink" = "Verificar una descarga";
 "macMenuQuit" = "Salir de WireGuard";
 
 "macMenuHideApp" = "Ocultar WireGuard";
@@ -317,6 +338,7 @@
 // Mac status display
 
 "macStatus (%@)" = "Estado: %@";
+"macStatusMultipleTunnels (%d)" = "%d túneles";
 
 // Mac editing config
 
@@ -356,39 +378,82 @@
 // Donation
 
 "donateLink" = "♥ Donar al Proyecto WireGuard";
-"macAlertNoInterface" = "Configuration must have an ‘Interface’ section.";
-"macConfirmAndQuitAlertInfo" = "If you close the tunnels manager, WireGuard will continue to be available from the menu bar icon.";
-"macUnusableTunnelInfo" = "In case this tunnel was created by another user, only that user can view, edit, or activate this tunnel.";
-"alertTunnelActivationErrorTunnelIsNotInactiveMessage" = "The tunnel is already active or in the process of being activated";
-"alertTunnelActivationSetNetworkSettingsMessage" = "Unable to apply network settings to tunnel object.";
-"macMenuExportTunnels" = "Export Tunnels to Zip…";
-"alertCantOpenInputConfFileTitle" = "Unable to import from file";
-"macConfirmAndQuitAlertMessage" = "Do you want to close the tunnels manager or quit WireGuard entirely?";
-"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’ and ‘MTU’.";
-"alertTunnelNameEmptyMessage" = "Cannot create tunnel with an empty name";
-"alertTunnelNameEmptyTitle" = "No name provided";
-"macMenuAddEmptyTunnel" = "Add Empty Tunnel…";
-"macViewPrivateData" = "view tunnel private keys";
-"alertTunnelActivationErrorTunnelIsNotInactiveTitle" = "Activation in progress";
-"macAppExitingWithActiveTunnelInfo" = "The tunnel will remain active after exiting. You may disable it by reopening this application or through the Network panel in System Preferences.";
-"macMenuHideOtherApps" = "Hide Others";
-"macAlertPrivateKeyInvalid" = "Private key is invalid.";
-"macMenuNetworksNone" = "Networks: None";
-"alertSystemErrorMessageTunnelConfigurationReadWriteFailed" = "Reading or writing the configuration failed.";
-"macAppExitingWithActiveTunnelMessage" = "WireGuard is exiting with an active tunnel";
-"alertSystemErrorMessageTunnelConfigurationStale" = "The configuration is stale.";
-"alertTunnelDNSFailureMessage" = "One or more endpoint domains could not be resolved.";
-"alertSystemErrorOnListingTunnelsTitle" = "Unable to list tunnels";
-"macAlertMultipleInterfaces" = "Configuration must have only one ‘Interface’ section.";
+"macAlertNoInterface" = "La configuración debe tener una sección ‘Interface’.";
+"macConfirmAndQuitAlertInfo" = "Si cierras el gestor de túneles, WireGuard seguirá disponible desde el icono de la barra de menús.";
+"macUnusableTunnelInfo" = "Si este túnel lo creó otro usuario, solo ese usuario puede verlo, editarlo o activarlo.";
+"alertTunnelActivationErrorTunnelIsNotInactiveMessage" = "El túnel ya está activo o se está activando";
+"alertTunnelActivationSetNetworkSettingsMessage" = "No se pudo aplicar la configuración de red al túnel.";
+"macMenuExportTunnels" = "Exportar túneles a ZIP…";
+"alertCantOpenInputConfFileTitle" = "No se puede importar desde el archivo";
+"macConfirmAndQuitAlertMessage" = "¿Quieres cerrar el gestor de túneles o salir completamente de WireGuard?";
+"macAlertInfoUnrecognizedInterfaceKey" = "Las claves válidas son: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’ y ‘MTU’.";
+"alertTunnelNameEmptyMessage" = "No se puede crear un túnel sin nombre";
+"alertTunnelNameEmptyTitle" = "No se ha indicado un nombre";
+"macMenuAddEmptyTunnel" = "Añadir túnel vacío…";
+"macViewPrivateData" = "ver las claves privadas de los túneles";
+"alertTunnelActivationErrorTunnelIsNotInactiveTitle" = "Activación en curso";
+"macAppExitingWithActiveTunnelInfo" = "El túnel seguirá activo después de salir. Puedes desactivarlo abriendo de nuevo esta aplicación o desde el panel Red de Ajustes del Sistema.";
+"macMenuHideOtherApps" = "Ocultar otros";
+"macAlertPrivateKeyInvalid" = "La clave privada no es válida.";
+"macMenuNetworksNone" = "Redes: ninguna";
+"alertSystemErrorMessageTunnelConfigurationReadWriteFailed" = "Error al leer o escribir la configuración.";
+"macAppExitingWithActiveTunnelMessage" = "WireGuard se está cerrando con un túnel activo";
+"alertSystemErrorMessageTunnelConfigurationStale" = "La configuración está desactualizada.";
+"alertTunnelDNSFailureMessage" = "No se pudieron resolver uno o más dominios de punto final.";
+"alertSystemErrorOnListingTunnelsTitle" = "No se pueden listar los túneles";
+"macAlertMultipleInterfaces" = "La configuración solo puede tener una sección ‘Interface’.";
 "macMenuZoom" = "Zoom";
-"macExportPrivateData" = "export tunnel private keys";
-"alertTunnelAlreadyExistsWithThatNameTitle" = "Name already exists";
-"iosViewPrivateData" = "Authenticate to view tunnel private keys.";
-"macTunnelsMenuTitle" = "Tunnels";
-"alertTunnelAlreadyExistsWithThatNameMessage" = "A tunnel with that name already exists";
-"iosExportPrivateData" = "Authenticate to export tunnel private keys.";
-"alertTunnelActivationBackendFailureMessage" = "Unable to turn on Go backend library.";
-"settingsVersionKeyWireGuardGoBackend" = "WireGuard Go Backend";
-"alertNoTunnelsInImportedZipArchiveMessage" = "No .conf tunnel files were found inside the zip archive.";
-"alertTunnelActivationFileDescriptorFailureMessage" = "Unable to determine TUN device file descriptor.";
-"macAlertNameIsEmpty" = "Name is required";
+"macExportPrivateData" = "exportar las claves privadas de los túneles";
+"alertTunnelAlreadyExistsWithThatNameTitle" = "El nombre ya existe";
+"iosViewPrivateData" = "Autentícate para ver las claves privadas de los túneles.";
+"macTunnelsMenuTitle" = "Túneles";
+"alertTunnelAlreadyExistsWithThatNameMessage" = "Ya existe un túnel con ese nombre";
+"iosExportPrivateData" = "Autentícate para exportar las claves privadas de los túneles.";
+"alertTunnelActivationBackendFailureMessage" = "No se pudo iniciar la biblioteca del backend Go.";
+"settingsVersionKeyWireGuardGoBackend" = "Backend Go de WireGuard";
+"alertNoTunnelsInImportedZipArchiveMessage" = "No se encontraron archivos de túnel .conf dentro del archivo zip.";
+"alertTunnelActivationFileDescriptorFailureMessage" = "No se pudo determinar el descriptor de archivo del dispositivo TUN.";
+"macAlertNameIsEmpty" = "El nombre es obligatorio";
+
+// Missing translations
+
+"tunnelListCaptionOnDemand" = "Bajo demanda";
+"tunnelStatusAddendumOnDemand" = " (bajo demanda)";
+"tunnelStatusOnDemandDisabled" = "Bajo demanda desactivado";
+"tunnelStatusAddendumOnDemandEnabled" = ", bajo demanda activado";
+"tunnelStatusAddendumOnDemandDisabled" = ", bajo demanda desactivado";
+"macToggleStatusButtonEnableOnDemand" = "Activar bajo demanda";
+"macToggleStatusButtonDisableOnDemand" = "Desactivar bajo demanda";
+"macToggleStatusButtonDisableOnDemandDeactivate" = "Desactivar bajo demanda y desactivar";
+"tunnelOnDemandSSIDTextFieldPlaceholder" = "SSID";
+"alertCantOpenInputConfFileMessage (%@)" = "No se ha podido leer el archivo ‘%@’.";
+"macMenuNetworks (%@)" = "Redes: %@";
+"macFieldKey (%@)" = "%@:";
+"macAlertDuplicateName (%@)" = "Ya existe otro túnel con el nombre ‘%@’.";
+"macAlertCannotReadConfigTitle" = "No se puede leer la configuración";
+"macAlertInvalidLine (%@)" = "Línea no válida: ‘%@’.";
+"macAlertListenPortInvalid (%@)" = "El puerto de escucha ‘%@’ no es válido.";
+"macAlertAddressInvalid (%@)" = "La dirección ‘%@’ no es válida.";
+"macAlertMTUInvalid (%@)" = "La MTU ‘%@’ no es válida.";
+"macAlertUnrecognizedInterfaceKey (%@)" = "La interfaz contiene la clave no reconocida ‘%@’";
+"macAlertAllowedIPInvalid (%@)" = "La IP permitida ‘%@’ no es válida";
+"macAlertUnrecognizedPeerKey (%@)" = "El par contiene la clave no reconocida ‘%@’";
+"macAlertMultipleEntriesForKey (%@)" = "Solo debe haber una entrada por sección para la clave ‘%@’";
+"macAppVersion (%@)" = "Versión de la app: %@";
+"macGoBackendVersion (%@)" = "Versión del backend Go: %@";
+"macConfirmAndQuitInfoWithActiveTunnel (%@)" = "Si cierras el gestor de túneles, WireGuard seguirá disponible desde el icono de la barra de menús.\n\nTen en cuenta que si sales completamente de WireGuard, el túnel activo ('%@') seguirá activo hasta que lo desactives desde esta aplicación o desde el panel Red de Ajustes del Sistema.";
+"macConfirmAndQuitInfoWithMultipleActiveTunnels (%@)" = "Si cierras el gestor de túneles, WireGuard seguirá disponible desde el icono de la barra de menús.\n\nTen en cuenta que si sales completamente de WireGuard, los túneles activos ('%@') seguirán activos hasta que los desactives desde esta aplicación o desde el panel Red de Ajustes del Sistema.";
+"macAppStoreUpdatingAlertInfoWithOnDemand (%@)" = "Desactiva el modo bajo demanda del túnel ‘%@’, desactívalo y continúa con la actualización en la App Store.";
+"macAppStoreUpdatingAlertInfoWithoutOnDemand (%@)" = "Desactiva el túnel ‘%@’ y continúa con la actualización en la App Store.";
+"macAppStoreUpdatingAlertInfoWithOnDemandMultiple (%@)" = "Desactiva el modo bajo demanda de los túneles ‘%@’, desactiva todos los túneles activos y continúa con la actualización en la App Store.";
+"macAppStoreUpdatingAlertInfoWithoutOnDemandMultiple (%@)" = "Desactiva los túneles ‘%@’ y continúa con la actualización en la App Store.";
+
+
+// Language menu
+
+"macMenuLanguage" = "Idioma";
+"macMenuLanguageSystem" = "Predeterminado del sistema";
+"macAlertLanguageChangedTitle" = "Idioma cambiado";
+"macAlertLanguageChangedInfo" = "Hay que reiniciar WireGuard para usar el nuevo idioma. Los túneles activos seguirán conectados.";
+"macAlertLanguageRelaunchNow" = "Reiniciar ahora";
+"macAlertLanguageRelaunchLater" = "Más tarde";

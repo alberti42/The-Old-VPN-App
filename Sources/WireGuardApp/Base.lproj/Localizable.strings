@@ -480,3 +480,13 @@
 // Donation
 
 "donateLink" = "♥ Donate to the WireGuard Project";
+
+
+// Language menu
+
+"macMenuLanguage" = "Language";
+"macMenuLanguageSystem" = "System Default";
+"macAlertLanguageChangedTitle" = "Language changed";
+"macAlertLanguageChangedInfo" = "WireGuard needs to be relaunched to use the new language. Active tunnels will stay connected.";
+"macAlertLanguageRelaunchNow" = "Relaunch Now";
+"macAlertLanguageRelaunchLater" = "Later";
