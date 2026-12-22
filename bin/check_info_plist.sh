@@ -34,7 +34,7 @@ expect() { # key, expected value
 }
 
 expect CFBundleIdentifier       io.alberti42.wireguard.macos
-expect SUFeedURL                https://raw.githubusercontent.com/alberti42/wireguard-apple/main/Releases/appcast.xml
+expect SUFeedURL                https://raw.githubusercontent.com/alberti42/The-Old-VPN-App/main/Releases/appcast.xml
 expect SUPublicEDKey            ciTNGzA+X0xpQnHJugFNdZLfGcC6m1+nBMb17e68jZs=
 expect SUEnableAutomaticChecks  false
 expect SUAllowsAutomaticUpdates false

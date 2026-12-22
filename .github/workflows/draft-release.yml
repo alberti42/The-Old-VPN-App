@@ -174,7 +174,7 @@ jobs:
 
       # ── Build provenance ──────────────────────────────────────────────────────
       # To verify a downloaded ZIP:
-      #   gh attestation verify The-Old-VPN-App.zip --repo alberti42/wireguard-apple
+      #   gh attestation verify The-Old-VPN-App.zip --repo alberti42/The-Old-VPN-App
       - name: Attest build provenance
         uses: actions/attest@v4
         with:

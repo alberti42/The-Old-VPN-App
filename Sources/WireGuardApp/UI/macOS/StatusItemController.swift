@@ -14,47 +14,57 @@ class StatusItemController {
     private let statusBarImageWhenActive = NSImage(named: "StatusBarIcon")!
     private let statusBarImageWhenInactive = NSImage(named: "StatusBarIconDimmed")!
 
-    private let animationImages = [
-        NSImage(named: "StatusBarIconDot1")!,
-        NSImage(named: "StatusBarIconDot2")!,
-        NSImage(named: "StatusBarIconDot3")!
-    ]
-    private var animationImageIndex: Int = 0
-    private var animationTimer: Timer?
+    /// One flap of the wings, from the resting position back to it.
+    private let flapImages = [NSImage(named: "StatusBarIcon")!] + (1 ... 7).map { NSImage(named: "StatusBarIconFlap\($0)")! }
+    private let flapDuration: TimeInterval = 0.6
+    private var flapImageIndex = 0
+    private var flapTimer: Timer?
+
+    private var isConnecting: Bool {
+        return tunnelsInOperation.contains { $0.status != .active && $0.status != .deactivating }
+    }
 
     init() {
         updateStatusItemImage()
     }
 
     func updateStatusItemImage() {
-        guard !tunnelsInOperation.isEmpty else {
-            stopActivatingAnimation()
-            statusItem.button?.image = statusBarImageWhenInactive
-            return
-        }
-        if tunnelsInOperation.contains(where: { $0.status != .active }) {
-            startActivatingAnimation()
+        if isConnecting {
+            startFlapping()
+        } else if tunnelsInOperation.contains(where: { $0.status == .active }) {
+            // If the wings are flapping, showNextFlapImage() completes the flap first.
+            if flapTimer == nil {
+                statusItem.button?.image = statusBarImageWhenActive
+            }
         } else {
-            stopActivatingAnimation()
-            statusItem.button?.image = statusBarImageWhenActive
+            stopFlapping()
+            statusItem.button?.image = statusBarImageWhenInactive
         }
     }
 
-    func startActivatingAnimation() {
-        guard animationTimer == nil else { return }
-        let timer = Timer(timeInterval: 0.3, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
-            self.statusItem.button?.image = self.animationImages[self.animationImageIndex]
-            self.animationImageIndex = (self.animationImageIndex + 1) % self.animationImages.count
+    /// The wings flap until the tunnels are connected, and at least once, so
+    /// that a connection made in less time than one flap is visible too.
+    private func startFlapping() {
+        guard flapTimer == nil else { return }
+        statusItem.button?.image = flapImages[flapImageIndex]
+        let timer = Timer(timeInterval: flapDuration / Double(flapImages.count), repeats: true) { [weak self] _ in
+            self?.showNextFlapImage()
         }
         RunLoop.main.add(timer, forMode: .common)
-        animationTimer = timer
+        flapTimer = timer
     }
 
-    func stopActivatingAnimation() {
-        guard let timer = self.animationTimer else { return }
-        timer.invalidate()
-        animationTimer = nil
-        animationImageIndex = 0
+    private func showNextFlapImage() {
+        flapImageIndex = (flapImageIndex + 1) % flapImages.count
+        statusItem.button?.image = flapImages[flapImageIndex]
+        if flapImageIndex == 0 && !isConnecting {
+            stopFlapping()
+        }
+    }
+
+    private func stopFlapping() {
+        flapTimer?.invalidate()
+        flapTimer = nil
+        flapImageIndex = 0
     }
 }

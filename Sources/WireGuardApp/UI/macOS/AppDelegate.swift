@@ -252,7 +252,7 @@ extension AppDelegate {
         let first = attributes(spacingAfter: 6)
         let second = attributes(spacingAfter: 0)
         let credits = NSMutableAttributedString()
-        credits.append(text("github.com/alberti42/wireguard-apple", first, link: "https://github.com/alberti42/wireguard-apple"))
+        credits.append(text("github.com/alberti42/The-Old-VPN-App", first, link: "https://github.com/alberti42/The-Old-VPN-App"))
         credits.append(text("\n", first))
         credits.append(text("A continuation of ", second))
         credits.append(text("WireGuard for macOS", second, link: "https://git.zx2c4.com/wireguard-apple"))

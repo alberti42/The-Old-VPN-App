@@ -8,8 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- The app is called **The Old VPN App**. It was renamed at the request of the owner of the WireGuard trademark. The bundle ID and the update feed are the same, so tunnels are kept and updates continue.
+- The app is called **The Old VPN App**. It was renamed at the request of the owner of the WireGuard trademark. The bundle ID is the same, so tunnels are kept.
+- The app has a new icon, a butterfly, in the Dock and in the menu bar.
+- In the menu bar, the butterfly flaps its wings while a tunnel connects, and at least once, instead of the moving dots.
 - The release ZIP is called `The-Old-VPN-App.zip`.
+- The repository moved to https://github.com/alberti42/The-Old-VPN-App, and the app reads the update feed from there. GitHub redirects the earlier address, which installed copies use.
 - Releases no longer have the beta label.
 
 ## [2.2.0-beta.1] - 2026-12-22
@@ -97,10 +100,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The extension runs as root and cannot read the login keychain. The app keeps each configuration in the keychain as before and passes it to the extension when it starts the tunnel. The extension keeps a copy, readable only by root, for starts that do not come from the app.
 - The extension writes its log to /Library/Logs/io.alberti42.wireguard.macos/. The log window shows it together with the app's log, and Save writes both.
 
-[Unreleased]: https://github.com/alberti42/wireguard-apple/compare/v2.2.0-beta.1...HEAD
-[2.2.0-beta.1]: https://github.com/alberti42/wireguard-apple/compare/v2.1.0-beta.1...v2.2.0-beta.1
-[2.1.0-beta.1]: https://github.com/alberti42/wireguard-apple/compare/v2.0.0-beta.4...v2.1.0-beta.1
-[2.0.0-beta.4]: https://github.com/alberti42/wireguard-apple/compare/v2.0.0-beta.3...v2.0.0-beta.4
-[2.0.0-beta.3]: https://github.com/alberti42/wireguard-apple/compare/v2.0.0-beta.2...v2.0.0-beta.3
-[2.0.0-beta.2]: https://github.com/alberti42/wireguard-apple/compare/v2.0.0-beta.1...v2.0.0-beta.2
-[2.0.0-beta.1]: https://github.com/alberti42/wireguard-apple/compare/1.0.16-27...v2.0.0-beta.1
+[Unreleased]: https://github.com/alberti42/The-Old-VPN-App/compare/v2.2.0-beta.1...HEAD
+[2.2.0-beta.1]: https://github.com/alberti42/The-Old-VPN-App/compare/v2.1.0-beta.1...v2.2.0-beta.1
+[2.1.0-beta.1]: https://github.com/alberti42/The-Old-VPN-App/compare/v2.0.0-beta.4...v2.1.0-beta.1
+[2.0.0-beta.4]: https://github.com/alberti42/The-Old-VPN-App/compare/v2.0.0-beta.3...v2.0.0-beta.4
+[2.0.0-beta.3]: https://github.com/alberti42/The-Old-VPN-App/compare/v2.0.0-beta.2...v2.0.0-beta.3
+[2.0.0-beta.2]: https://github.com/alberti42/The-Old-VPN-App/compare/v2.0.0-beta.1...v2.0.0-beta.2
+[2.0.0-beta.1]: https://github.com/alberti42/The-Old-VPN-App/compare/1.0.16-27...v2.0.0-beta.1
