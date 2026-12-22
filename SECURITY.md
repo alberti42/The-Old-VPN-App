@@ -6,7 +6,7 @@ Only the latest release receives fixes.
 
 ## Reporting a vulnerability
 
-Report a vulnerability privately through GitHub: open the [Security tab](https://github.com/alberti42/wireguard-apple/security) of this repository and choose **Report a vulnerability**. Do not open a public issue for a vulnerability.
+Report a vulnerability privately through GitHub: open the [Security tab](https://github.com/alberti42/The-Old-VPN-App/security) of this repository and choose **Report a vulnerability**. Do not open a public issue for a vulnerability.
 
 Include the app version (The Old VPN App → About), the macOS version, and the steps to reproduce the problem.
 

@@ -40,7 +40,7 @@ Copyright © 2026 Andrea Alberti.</string>
 	<key>com.wireguard.macos.shared_log_dir</key>
 	<string>/Library/Logs/$(APP_ID_MACOS)</string>
 	<key>SUFeedURL</key>
-	<string>https://raw.githubusercontent.com/alberti42/wireguard-apple/main/Releases/appcast.xml</string>
+	<string>https://raw.githubusercontent.com/alberti42/The-Old-VPN-App/main/Releases/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>ciTNGzA+X0xpQnHJugFNdZLfGcC6m1+nBMb17e68jZs=</string>
 	<key>SUEnableAutomaticChecks</key>
