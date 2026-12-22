@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The app is called **The Old VPN App**. It was renamed at the request of the owner of the WireGuard trademark. The bundle ID and the update feed are the same, so tunnels are kept and updates continue.
+- The app has a new icon, a butterfly, in the Dock and in the menu bar.
 - The release ZIP is called `The-Old-VPN-App.zip`.
 - Releases no longer have the beta label.
 
