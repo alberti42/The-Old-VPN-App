@@ -192,10 +192,10 @@ class PacketTunnelSettingsGenerator {
     /// The initial resolution replaces a configured hostname with the address
     /// it resolved to, so the hostname is only available from the tunnel
     /// configuration itself.
-    func endpointUapiConfigurationAfterNetworkChange() -> (String, [EndpointResolutionResult?]) {
+    ///
+    /// `results` comes from `resolveConfiguredEndpoints()`.
+    func endpointUapiConfigurationAfterNetworkChange(resolvedWith results: [Result<Endpoint, DNSResolutionError>?]) -> (String, [EndpointResolutionResult?]) {
         let configuredEndpoints = tunnelConfiguration.peers.map { $0.endpoint }
-        // Resolution is skipped altogether when every endpoint is an address.
-        let results = DNSResolver.resolveSync(endpoints: configuredEndpoints)
         assert(results.count == tunnelConfiguration.peers.count)
         assert(resolvedEndpoints.count == tunnelConfiguration.peers.count)
 
@@ -224,6 +224,14 @@ class PacketTunnelSettingsGenerator {
         }
 
         return (wgSettings, resolutionResults)
+    }
+
+    /// Resolve the configured endpoint of every peer. The call blocks while
+    /// getaddrinfo waits for the DNS servers; resolution is skipped
+    /// altogether when every endpoint is an address. It reads only the
+    /// tunnel configuration, so it may run on any queue.
+    func resolveConfiguredEndpoints() -> [Result<Endpoint, DNSResolutionError>?] {
+        return DNSResolver.resolveSync(endpoints: tunnelConfiguration.peers.map { $0.endpoint })
     }
 
     private class func reresolveEndpoint(endpoint: Endpoint) -> EndpointResolutionResult {

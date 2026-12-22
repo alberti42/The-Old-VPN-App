@@ -48,6 +48,13 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         }
     }()
 
+    #if os(macOS)
+    // A provider that is never deallocated keeps its utun device open.
+    deinit {
+        wg_log(.default, staticMessage: "Packet tunnel provider deallocated")
+    }
+    #endif
+
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         let activationAttemptId = options?["activationAttemptId"] as? String
         #if os(macOS)
@@ -60,7 +67,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         FileManager.makeExtensionLogReadable()
         #endif
 
-        wg_log(.info, message: "Starting tunnel from the " + (activationAttemptId == nil ? "OS directly, rather than the app" : "app"))
+        wg_log(.default, message: "Starting tunnel from the " + (activationAttemptId == nil ? "OS directly, rather than the app" : "app"))
 
         #if os(macOS)
         registerStartedTunnel()
@@ -81,7 +88,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
             guard let adapterError = adapterError else {
                 let interfaceName = self.adapter.interfaceName ?? "unknown"
 
-                wg_log(.info, message: "Tunnel interface is \(interfaceName)")
+                wg_log(.default, message: "Tunnel interface is \(interfaceName)")
 
                 completionHandler(nil)
                 return
@@ -114,6 +121,10 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
                 errorNotifier.notify(PacketTunnelProviderError.couldNotStartBackend)
                 completionHandler(PacketTunnelProviderError.couldNotStartBackend)
 
+            case .stoppedWhileStarting:
+                wg_log(.default, staticMessage: "Starting tunnel given up: the tunnel was stopped")
+                completionHandler(adapterError)
+
             case .invalidState:
                 // Must never happen
                 fatalError()
@@ -121,10 +132,36 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         }
     }
 
-    override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
-        wg_log(.info, staticMessage: "Stopping tunnel")
+    #if os(macOS)
+    /// Seconds after which stopTunnel() reports the tunnel as stopped even if
+    /// the adapter has not finished stopping. macOS gives up after 20 seconds.
+    private static let stopTimeout: DispatchTimeInterval = .seconds(15)
+    #endif
 
-        adapter.stop { error in
+    override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
+        wg_log(.default, staticMessage: "Stopping tunnel")
+
+        #if os(macOS)
+        // A timer source releases its handler, and with it this provider, as
+        // soon as it is cancelled; a work item given to asyncAfter keeps it
+        // until the deadline.
+        let stopTimer = DispatchSource.makeTimerSource(queue: .global())
+        #endif
+
+        // Called once, by the adapter or, on macOS, by the timeout below.
+        let finishLock = NSLock()
+        var isFinished = false
+        let finish = { (error: WireGuardAdapterError?) in
+            finishLock.lock()
+            let wasFinished = isFinished
+            isFinished = true
+            finishLock.unlock()
+            guard !wasFinished else { return }
+
+            #if os(macOS)
+            stopTimer.cancel()
+            #endif
+
             ErrorNotifier.removeLastErrorFile()
 
             if let error = error {
@@ -138,11 +175,32 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
             // sufficient quantities of users.
             // Since multiple tunnels may be active simultaneously, only exit
             // once the last starting or started tunnel in this process is
-            // being stopped.
+            // being stopped. Exiting also closes the utun devices of earlier
+            // sessions that did not finish stopping.
             if self.unregisterStartedTunnel() {
                 exit(0)
             }
             #endif
+        }
+
+        #if os(macOS)
+        // If the adapter does not finish stopping, macOS gives up on the
+        // session after 20 seconds, and the process keeps the tunnel counted
+        // as started and never exits. Report the tunnel as stopped before then.
+        stopTimer.schedule(deadline: .now() + Self.stopTimeout)
+        stopTimer.setEventHandler {
+            finishLock.lock()
+            let wasFinished = isFinished
+            finishLock.unlock()
+            guard !wasFinished else { return }
+            wg_log(.error, staticMessage: "Adapter did not stop within 15 seconds; reporting the tunnel as stopped")
+            finish(nil)
+        }
+        stopTimer.activate()
+        #endif
+
+        adapter.stop { error in
+            finish(error)
         }
     }
 
@@ -211,6 +269,9 @@ extension WireGuardLogLevel {
             return .debug
         case .error:
             return .error
+        case .notice:
+            // macOS writes this level to disk; it does not keep .debug.
+            return .default
         }
     }
 }

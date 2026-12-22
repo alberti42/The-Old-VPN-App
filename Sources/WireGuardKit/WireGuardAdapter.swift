@@ -16,6 +16,9 @@ public enum WireGuardAdapterError: Error {
     /// Failure to perform an operation in such state.
     case invalidState
 
+    /// The tunnel was stopped before it finished starting.
+    case stoppedWhileStarting
+
     /// Failure to resolve endpoints.
     case dnsResolution([DNSResolutionError])
 
@@ -56,6 +59,12 @@ public class WireGuardAdapter {
     /// Adapter state.
     private var state: State = .stopped
 
+    /// Whether `stop()` was called since the last `start()`. A start occupies
+    /// `workQueue` while it resolves the endpoints, so `stop()` sets this flag
+    /// before it waits for the queue, and the start gives up when it sees it.
+    private var stopRequested = false
+    private let stopRequestedLock = NSLock()
+
     /// Whether the tunnel's DNS servers should be used only for the tunnel's
     /// DNS search domains rather than for all queries on the system.
     private var isSplitDNSEnabled = false
@@ -64,19 +73,42 @@ public class WireGuardAdapter {
     /// Pending endpoint reset after a network change.
     private var endpointResetWorkItem: DispatchWorkItem?
 
+    /// Number of the latest endpoint reset; a resolution that finishes after
+    /// a later reset was scheduled is discarded.
+    private var endpointResetGeneration = 0
+
+    /// Serial queue for the DNS resolution of an endpoint reset. The
+    /// resolution runs here, not on `workQueue`: getaddrinfo can block for
+    /// longer than the 20 seconds macOS allows `stop()`, which runs on
+    /// `workQueue`.
+    private let endpointResolutionQueue = DispatchQueue(label: "WireGuardAdapterEndpointResolutionQueue")
+
     /// Delay before resetting endpoints after a network change, so that a
     /// burst of path updates results in a single reset.
     private static let endpointResetDelay: DispatchTimeInterval = .seconds(2)
     #endif
 
-    /// Tunnel device file descriptors claimed by the adapters in this process.
+    /// Utun devices claimed by the adapters in this process, by interface name,
+    /// with the descriptor each adapter claimed.
     /// When multiple tunnels run in a single extension process, each adapter
     /// must attach to its own utun device rather than to the first one found.
-    private static var claimedTunnelFileDescriptors = Set<Int32>()
-    private static let claimedTunnelFileDescriptorsLock = NSLock()
+    /// A claim is keyed by interface name, not by descriptor number: the
+    /// number of a closed descriptor is given to the next socket the process
+    /// opens, which can be the utun device of a later session.
+    private static var claimedTunnelDevices = [String: Int32]()
+    private static let claimedTunnelDevicesLock = NSLock()
+
+    /// The adapters in this process, as contexts for `wgSetLogger`, oldest
+    /// first. The Go bridge has one logger for the whole process; it calls the
+    /// last adapter of this list.
+    private static var loggerContexts = [UnsafeMutableRawPointer]()
+    private static let loggerContextsLock = NSLock()
 
     /// The utun file descriptor claimed by this adapter, if any.
     private var claimedTunnelFileDescriptor: Int32?
+
+    /// The interface name of the utun device claimed by this adapter, if any.
+    private var claimedTunnelInterfaceName: String?
 
     /// Tunnel device file descriptor.
     private var tunnelFileDescriptor: Int32? {
@@ -120,10 +152,6 @@ public class WireGuardAdapter {
         return fileDescriptors
     }
 
-    /// Claim the utun device belonging to this adapter's tunnel.
-    /// By the time the backend is started, `setTunnelNetworkSettings` has
-    /// already assigned this tunnel's addresses to its utun device, so among
-    /// the unclaimed devices prefer the one carrying one of our addresses.
     /// The descriptor backing this session's `packetFlow`, or nil if it cannot be read.
     /// It is read through the private properties `socket` and `fileDescriptor`;
     /// each is checked with `responds(to:)` first, because KVC on a missing key
@@ -140,40 +168,66 @@ public class WireGuardAdapter {
         return fd
     }
 
+    /// Claim the utun device belonging to this adapter's tunnel.
+    /// By the time the backend is started, `setTunnelNetworkSettings` has
+    /// already assigned this tunnel's addresses to its utun device, so among
+    /// the unclaimed devices prefer the one carrying one of our addresses.
     private func claimTunnelFileDescriptor(for tunnelConfiguration: TunnelConfiguration) -> Int32? {
         if let claimedTunnelFileDescriptor = claimedTunnelFileDescriptor {
             return claimedTunnelFileDescriptor
         }
-        Self.claimedTunnelFileDescriptorsLock.lock()
-        defer { Self.claimedTunnelFileDescriptorsLock.unlock() }
-        let candidates = utunFileDescriptors.filter { !Self.claimedTunnelFileDescriptors.contains($0) }
+        Self.claimedTunnelDevicesLock.lock()
+        defer { Self.claimedTunnelDevicesLock.unlock() }
+        // Drop the claims whose descriptor no longer belongs to the claimed
+        // device: the adapter that made them never released them, and the
+        // descriptor was closed, or now belongs to another socket.
+        Self.claimedTunnelDevices = Self.claimedTunnelDevices.filter { interfaceName, fd in
+            if Self.interfaceName(forTunnelFileDescriptor: fd) == interfaceName { return true }
+            logHandler(.notice, "Tunnel device: dropped stale claim \(interfaceName) (descriptor \(fd))")
+            return false
+        }
+        // Every utun descriptor of the process with its interface name. Several
+        // descriptors can name one device: wireguard-go runs on a dup of the
+        // claimed descriptor.
+        let devices: [(fd: Int32, interfaceName: String)] = utunFileDescriptors.compactMap { fd in
+            Self.interfaceName(forTunnelFileDescriptor: fd).map { (fd: fd, interfaceName: $0) }
+        }
+        let candidates = devices.filter { Self.claimedTunnelDevices[$0.interfaceName] == nil }
         // The descriptor of this session's packetFlow is this tunnel's utun
-        // device without ambiguity. It matters in a system extension, whose
-        // process outlives tunnel sessions: a descriptor leaked by an earlier
-        // session stays open, and may carry the same addresses as this one.
-        let ownFileDescriptor = packetFlowFileDescriptor.flatMap { candidates.contains($0) ? $0 : nil }
+        // device without ambiguity, whatever the claims say. It matters in a
+        // system extension, whose process outlives tunnel sessions: a
+        // descriptor leaked by an earlier session stays open, and may carry
+        // the same addresses as this one.
+        let packetFlowFD = packetFlowFileDescriptor
+        let own = devices.first { $0.fd == packetFlowFD }
         // Otherwise, the device carrying one of this tunnel's addresses; among
         // several, the highest descriptor, opened last, so not a leaked one.
-        let matching = candidates.last { fd in
-            guard let interfaceName = Self.interfaceName(forTunnelFileDescriptor: fd) else { return false }
-            return Self.interface(interfaceName, hasAnyAddressOf: tunnelConfiguration.interface.addresses)
+        let matching = candidates.last { device in
+            Self.interface(device.interfaceName, hasAnyAddressOf: tunnelConfiguration.interface.addresses)
         }
-        guard let fileDescriptor = ownFileDescriptor ?? matching ?? candidates.last else { return nil }
-        let source = ownFileDescriptor != nil ? "packetFlow" : (matching != nil ? "address match" : "last utun found")
-        logHandler(.verbose, "Tunnel device: descriptor \(fileDescriptor) from \(source), of \(candidates.count) unclaimed")
-        Self.claimedTunnelFileDescriptors.insert(fileDescriptor)
-        claimedTunnelFileDescriptor = fileDescriptor
-        return fileDescriptor
+        let claimed = Self.claimedTunnelDevices.keys.sorted().joined(separator: ", ")
+        guard let device = own ?? matching ?? candidates.last else {
+            logHandler(.error, "Tunnel device: none found; packetFlow descriptor \(packetFlowFD.map { String($0) } ?? "unreadable"), \(devices.count) utun descriptors, claimed [\(claimed)]")
+            return nil
+        }
+        let source = own != nil ? "packetFlow" : (matching != nil ? "address match" : "last utun found")
+        logHandler(.notice, "Tunnel device: \(device.interfaceName), descriptor \(device.fd) from \(source); packetFlow descriptor \(packetFlowFD.map { String($0) } ?? "unreadable"), \(candidates.count) of \(devices.count) utun descriptors unclaimed, claimed [\(claimed)]")
+        Self.claimedTunnelDevices[device.interfaceName] = device.fd
+        claimedTunnelFileDescriptor = device.fd
+        claimedTunnelInterfaceName = device.interfaceName
+        return device.fd
     }
 
     /// Release the utun device claimed by this adapter.
     private func releaseTunnelFileDescriptor() {
-        Self.claimedTunnelFileDescriptorsLock.lock()
-        defer { Self.claimedTunnelFileDescriptorsLock.unlock() }
-        if let fileDescriptor = claimedTunnelFileDescriptor {
-            Self.claimedTunnelFileDescriptors.remove(fileDescriptor)
-            claimedTunnelFileDescriptor = nil
+        Self.claimedTunnelDevicesLock.lock()
+        defer { Self.claimedTunnelDevicesLock.unlock() }
+        if let fileDescriptor = claimedTunnelFileDescriptor, let interfaceName = claimedTunnelInterfaceName,
+           Self.claimedTunnelDevices[interfaceName] == fileDescriptor {
+            Self.claimedTunnelDevices.removeValue(forKey: interfaceName)
         }
+        claimedTunnelFileDescriptor = nil
+        claimedTunnelInterfaceName = nil
     }
 
     /// Returns true if the network interface carries at least one of the given addresses.
@@ -211,6 +265,12 @@ public class WireGuardAdapter {
             }
         }
         return false
+    }
+
+    /// Seconds elapsed since the given time, with one decimal.
+    private class func secondsSince(_ start: DispatchTime) -> String {
+        let nanoseconds = DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds
+        return String(format: "%.1f", Double(nanoseconds) / 1e9)
     }
 
     /// Returns a WireGuard version.
@@ -265,9 +325,9 @@ public class WireGuardAdapter {
     }
 
     deinit {
-        // Force remove logger to make sure that no further calls to the instance of this class
-        // can happen after deallocation.
-        wgSetLogger(nil, nil)
+        // Make sure that no further calls to the instance of this class can happen after
+        // deallocation.
+        removeLogHandler()
 
         // Cancel network monitor
         networkMonitor?.cancel()
@@ -307,6 +367,7 @@ public class WireGuardAdapter {
     ///     tunnel's DNS search domains rather than for all queries.
     ///   - completionHandler: completion handler.
     public func start(tunnelConfiguration: TunnelConfiguration, isSplitDNSEnabled: Bool = false, completionHandler: @escaping (WireGuardAdapterError?) -> Void) {
+        setStopRequested(false)
         workQueue.async {
             guard case .stopped = self.state else {
                 completionHandler(.invalidState)
@@ -323,7 +384,9 @@ public class WireGuardAdapter {
 
             do {
                 let settingsGenerator = try self.makeSettingsGenerator(with: tunnelConfiguration)
+                try self.checkStopNotRequested()
                 try self.setNetworkSettings(settingsGenerator.generateNetworkSettings())
+                try self.checkStopNotRequested()
 
                 let (wgConfig, resolutionResults) = settingsGenerator.uapiConfiguration()
                 self.logEndpointResolutionResults(resolutionResults)
@@ -336,7 +399,8 @@ public class WireGuardAdapter {
                 completionHandler(nil)
             } catch let error as WireGuardAdapterError {
                 networkMonitor.cancel()
-                completionHandler(error)
+                // The user stopped the tunnel: do not report an error of its start.
+                completionHandler(self.isStopRequested ? .stoppedWhileStarting : error)
             } catch {
                 fatalError()
             }
@@ -346,10 +410,18 @@ public class WireGuardAdapter {
     /// Stop the tunnel.
     /// - Parameter completionHandler: completion handler.
     public func stop(completionHandler: @escaping (WireGuardAdapterError?) -> Void) {
+        // The log says how long stop() waits for the work queue and for
+        // wgTurnOff: macOS gives the extension 20 seconds to stop a tunnel.
+        let calledAt = DispatchTime.now()
+        logHandler(.notice, "Adapter stop: called")
+        setStopRequested(true)
         workQueue.async {
+            self.logHandler(.notice, "Adapter stop: running on the work queue after \(Self.secondsSince(calledAt)) s")
             switch self.state {
             case .started(let handle, _):
+                let turnOffAt = DispatchTime.now()
                 wgTurnOff(handle)
+                self.logHandler(.notice, "Adapter stop: wgTurnOff returned after \(Self.secondsSince(turnOffAt)) s")
 
             case .temporaryShutdown:
                 break
@@ -427,9 +499,48 @@ public class WireGuardAdapter {
 
     // MARK: - Private methods
 
+    private var isStopRequested: Bool {
+        stopRequestedLock.lock()
+        defer { stopRequestedLock.unlock() }
+        return stopRequested
+    }
+
+    private func setStopRequested(_ value: Bool) {
+        stopRequestedLock.lock()
+        defer { stopRequestedLock.unlock() }
+        stopRequested = value
+    }
+
+    /// Throws if the tunnel was stopped while it was starting.
+    private func checkStopNotRequested() throws {
+        if isStopRequested { throw WireGuardAdapterError.stoppedWhileStarting }
+    }
+
     /// Setup WireGuard log handler.
     private func setupLogHandler() {
+        Self.loggerContextsLock.lock()
+        defer { Self.loggerContextsLock.unlock() }
         let context = Unmanaged.passUnretained(self).toOpaque()
+        Self.loggerContexts.append(context)
+        Self.setLogger(context: context)
+    }
+
+    /// Remove this adapter from the WireGuard log handler. If other adapters
+    /// remain in the process, the Go bridge logs through the last of them.
+    private func removeLogHandler() {
+        Self.loggerContextsLock.lock()
+        defer { Self.loggerContextsLock.unlock() }
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        Self.loggerContexts.removeAll { $0 == context }
+        if let remaining = Self.loggerContexts.last {
+            Self.setLogger(context: remaining)
+        } else {
+            wgSetLogger(nil, nil)
+        }
+    }
+
+    /// Make the Go bridge log through the adapter that `context` points to.
+    private class func setLogger(context: UnsafeMutableRawPointer) {
         wgSetLogger(context) { context, logLevel, message in
             guard let context = context, let message = message else { return }
 
@@ -569,22 +680,41 @@ public class WireGuardAdapter {
     /// sent to that address, so the tunnel never handshakes again.
     ///
     /// The work is delayed and coalesced, since a single network change
-    /// produces a burst of path updates and resolution blocks the queue.
+    /// produces a burst of path updates. The hostnames are resolved on
+    /// `endpointResolutionQueue`; the results are applied on `workQueue`,
+    /// if the tunnel is still the one that asked for them and no later
+    /// reset was scheduled.
     private func scheduleEndpointReset() {
         endpointResetWorkItem?.cancel()
+        endpointResetGeneration += 1
+        let generation = endpointResetGeneration
 
         let workItem = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
-            guard case .started(let handle, let settingsGenerator) = self.state else { return }
+            guard case .started(_, let settingsGenerator) = self.state else { return }
 
-            let (wgConfig, resolutionResults) = settingsGenerator.endpointUapiConfigurationAfterNetworkChange()
-            self.logEndpointResolutionResults(resolutionResults)
+            self.endpointResolutionQueue.async { [weak self] in
+                let resolveAt = DispatchTime.now()
+                let results = settingsGenerator.resolveConfiguredEndpoints()
+                guard let self = self else { return }
+                self.workQueue.async {
+                    self.logHandler(.verbose, "Endpoint reset: resolution took \(Self.secondsSince(resolveAt)) s")
+                    guard generation == self.endpointResetGeneration,
+                          case .started(let handle, let currentSettingsGenerator) = self.state,
+                          currentSettingsGenerator === settingsGenerator else {
+                        self.logHandler(.verbose, "Endpoint reset: discarded, the tunnel stopped or a later reset is pending")
+                        return
+                    }
+                    let (wgConfig, resolutionResults) = settingsGenerator.endpointUapiConfigurationAfterNetworkChange(resolvedWith: results)
+                    self.logEndpointResolutionResults(resolutionResults)
 
-            guard !wgConfig.isEmpty else { return }
+                    guard !wgConfig.isEmpty else { return }
 
-            self.logHandler(.verbose, "Resetting peer endpoints after network change")
-            wgSetConfig(handle, wgConfig)
-            wgBumpSockets(handle)
+                    self.logHandler(.verbose, "Resetting peer endpoints after network change")
+                    wgSetConfig(handle, wgConfig)
+                    wgBumpSockets(handle)
+                }
+            }
         }
 
         endpointResetWorkItem = workItem
@@ -649,10 +779,13 @@ public class WireGuardAdapter {
     }
 }
 
-/// A enum describing WireGuard log levels defined in `api-apple.go`.
+/// A enum describing WireGuard log levels. `verbose` and `error` are defined in
+/// `api-apple.go`; `notice` is used only by the Swift code, for the lines that
+/// macOS keeps in its own log.
 public enum WireGuardLogLevel: Int32 {
     case verbose = 0
     case error = 1
+    case notice = 2
 }
 
 private extension Network.NWPath.Status {
