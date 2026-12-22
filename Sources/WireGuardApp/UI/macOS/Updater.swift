@@ -112,7 +112,7 @@ class Updater: NSObject, SPUStandardUserDriverDelegate, NSMenuItemValidation {
         // The font Sparkle uses for the paragraphs of the notes.
         let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
         let bold = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
-        let repository = "https://github.com/alberti42/wireguard-apple"
+        let repository = "https://github.com/alberti42/The-Old-VPN-App"
         let commits = URL(string: "\(repository)/compare/v\(bundleDisplayVersion)...v\(update.displayVersionString)")!
         let release = URL(string: "\(repository)/releases/tag/v\(update.displayVersionString)")!
         let gist = URL(string: "https://gist.github.com")!

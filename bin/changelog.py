@@ -18,7 +18,7 @@ import re
 import sys
 
 CHANGELOG = pathlib.Path(__file__).resolve().parent.parent / "CHANGELOG.md"
-REPO_URL = "https://github.com/alberti42/wireguard-apple"
+REPO_URL = "https://github.com/alberti42/The-Old-VPN-App"
 
 HEADING = re.compile(r"^## \[([^\]]+)\]", re.M)
 
