@@ -98,6 +98,12 @@ public class WireGuardAdapter {
     private static var claimedTunnelDevices = [String: Int32]()
     private static let claimedTunnelDevicesLock = NSLock()
 
+    /// The adapters in this process, as contexts for `wgSetLogger`, oldest
+    /// first. The Go bridge has one logger for the whole process; it calls the
+    /// last adapter of this list.
+    private static var loggerContexts = [UnsafeMutableRawPointer]()
+    private static let loggerContextsLock = NSLock()
+
     /// The utun file descriptor claimed by this adapter, if any.
     private var claimedTunnelFileDescriptor: Int32?
 
@@ -319,9 +325,9 @@ public class WireGuardAdapter {
     }
 
     deinit {
-        // Force remove logger to make sure that no further calls to the instance of this class
-        // can happen after deallocation.
-        wgSetLogger(nil, nil)
+        // Make sure that no further calls to the instance of this class can happen after
+        // deallocation.
+        removeLogHandler()
 
         // Cancel network monitor
         networkMonitor?.cancel()
@@ -512,7 +518,29 @@ public class WireGuardAdapter {
 
     /// Setup WireGuard log handler.
     private func setupLogHandler() {
+        Self.loggerContextsLock.lock()
+        defer { Self.loggerContextsLock.unlock() }
         let context = Unmanaged.passUnretained(self).toOpaque()
+        Self.loggerContexts.append(context)
+        Self.setLogger(context: context)
+    }
+
+    /// Remove this adapter from the WireGuard log handler. If other adapters
+    /// remain in the process, the Go bridge logs through the last of them.
+    private func removeLogHandler() {
+        Self.loggerContextsLock.lock()
+        defer { Self.loggerContextsLock.unlock() }
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        Self.loggerContexts.removeAll { $0 == context }
+        if let remaining = Self.loggerContexts.last {
+            Self.setLogger(context: remaining)
+        } else {
+            wgSetLogger(nil, nil)
+        }
+    }
+
+    /// Make the Go bridge log through the adapter that `context` points to.
+    private class func setLogger(context: UnsafeMutableRawPointer) {
         wgSetLogger(context) { context, logLevel, message in
             guard let context = context, let message = message else { return }
 
