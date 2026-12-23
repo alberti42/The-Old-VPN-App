@@ -72,9 +72,11 @@ Each review is kept by its author, in their own gist.
 
 The changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
-## Next to NordVPN or another VPN: split tunnel and split DNS
+## Next to NordVPN or another VPN
 
-A tunnel to your organization can run next to a VPN that carries all other traffic, such as NordVPN. The tunnel then carries only the organization's networks and the DNS queries for its domains.
+A tunnel to your organization can run next to a VPN that carries all other traffic, such as NordVPN. The tunnel then carries only the organization's networks and the DNS queries for its domains. Configure the tunnel as described in the first section below. If the other VPN has a firewall, as NordVPN does, also follow the second.
+
+### Split tunnel and split DNS
 
 1. **Routes:** in `AllowedIPs`, list only the organization's networks, including its DNS servers, instead of `0.0.0.0/0, ::/0`. macOS sends each packet along the most specific matching route, so these networks go into the tunnel and everything else follows the other VPN's default route.
 2. **DNS:** list the organization's DNS servers in `DNS`, and its domains in `DNSMatchDomains`. macOS then sends only queries for names under these domains to the tunnel's DNS servers. Without `DNSMatchDomains`, all queries go to the tunnel's servers. Without a DNS server in `DNS`, `DNSMatchDomains` has no effect. If a DNS server is not in `AllowedIPs`, lookups for these domains time out. macOS can also complete short names, such as `wiki` to `wiki.corp.example.com`. To switch this on, add `corp.example.com` to `DNS` too, spelled as in `DNSMatchDomains`: `DNS = 192.0.2.1, corp.example.com`. If `DNSMatchDomains` lists several domains, macOS has a limitation: it completes short names either with all of them or with none, so adding one of them to `DNS` switches this on for all.
@@ -99,52 +101,7 @@ The official WireGuard apps, `wg-quick` and earlier versions of this fork reject
 
 ### VPNs with a firewall, such as NordVPN
 
-NordVPN's firewall blocks all traffic except through its own tunnel, and allows DNS only through it. Your tunnel then completes its handshake, but everything it carries is dropped, DNS included. To fix this, add an exception to NordVPN's firewall: a few rules that allow the traffic between your Mac and your organization's networks.
-
-**1. Write the rules.** Create a text file named `old-vpn-app-pf.conf` in any folder, for example your home folder, with this content:
-
-```
-# Your Mac's address in the tunnel: Address in the configuration, without the mask
-tunnel = "192.0.2.15"
-
-# Your organization's networks: AllowedIPs in the configuration
-networks = "{ 192.0.2.0/24, 198.51.100.0/24 }"
-
-# Allow connections from your Mac to these networks, and from these networks to your Mac
-pass out quick inet from $tunnel to $networks keep state
-pass in  quick inet from $networks to $tunnel keep state
-```
-
-The addresses are those of the example configuration above. Replace them with the ones in your tunnel's configuration, and leave the two `pass` lines as they are. List only IPv4 addresses here. If your tunnel also has an IPv6 address, add the same lines for IPv6, with `inet6` instead of `inet`:
-
-```
-tunnel6 = "2001:db8:1::15"
-networks6 = "{ 2001:db8:1::/64, 2001:db8:2::/48 }"
-pass out quick inet6 from $tunnel6 to $networks6 keep state
-pass in  quick inet6 from $networks6 to $tunnel6 keep state
-```
-
-**2. Load the rules.** Open Terminal, go to the folder with the file, and run the command below. It asks for your password, because only an administrator can change the firewall:
-
-```
-cd ~
-sudo pfctl -a main/old-vpn-app -f old-vpn-app-pf.conf
-```
-
-`pfctl` prints a warning that `-f` could flush the system's rules. The command replaces only the rules under the name `main/old-vpn-app`.
-
-**3. Check them.** Open a site of your organization. A connection opened before the rules were loaded stays blocked; open it again. To show the loaded rules, or to remove them:
-
-```
-sudo pfctl -a main/old-vpn-app -sr        # show
-sudo pfctl -a main/old-vpn-app -F rules   # remove
-```
-
-The rules survive a reconnect of NordVPN (tested on 2026-12-05), but not a restart of the Mac: repeat step 2 after it. Repeat it also when you change the file.
-
-The rules cover only traffic between your Mac's address in the tunnel and those networks; NordVPN's protection of everything else stays. For each further tunnel, also one nested in this one, add the same lines to the file, with other names for `tunnel` and `networks`.
-
-**Why the name starts with `main/`:** NordVPN's ruleset evaluates the rules under `main/` first, so they pass the traffic before NordVPN blocks it. Another VPN with a firewall may use another name: run `sudo pfctl -sr` while it is connected, and look for a line such as `anchor "main/*"`.
+NordVPN's firewall blocks all traffic except through its own tunnel, and allows DNS only through it. Your tunnel then completes its handshake, but everything it carries is dropped, DNS included. To fix this, add an exception to NordVPN's firewall: a few rules that allow the traffic between your Mac and your organization's networks. The page ["Using a tunnel next to a VPN with a firewall"](docs/firewall-exception.md) explains how to write the rules, and how to install them with a script that loads them again at every start of the Mac.
 
 ## Comparison with other macOS clients
 
