@@ -99,21 +99,52 @@ The official WireGuard apps, `wg-quick` and earlier versions of this fork reject
 
 ### VPNs with a firewall, such as NordVPN
 
-NordVPN's firewall blocks all traffic except through its own tunnel, and allows DNS only through it. The tunnel then completes its handshake, but everything it carries is dropped, DNS included. An exception in NordVPN's firewall fixes this. NordVPN's ruleset evaluates the anchors under `main/` first (`sudo pfctl -sr` shows `anchor "main/*"`), so rules loaded there pass before NordVPN blocks. Match the tunnel's address and the organization's networks, since the tunnel's interface number changes at every connect:
+NordVPN's firewall blocks all traffic except through its own tunnel, and allows DNS only through it. Your tunnel then completes its handshake, but everything it carries is dropped, DNS included. To fix this, add an exception to NordVPN's firewall: a few rules that allow the traffic between your Mac and your organization's networks.
+
+**1. Write the rules.** Create a text file named `old-vpn-app-pf.conf` in any folder, for example your home folder, with this content:
 
 ```
-# wireguard-fork-pf.conf: your tunnel address, and the networks behind the tunnel
-pass out quick inet from 192.0.2.15 to { 192.0.2.0/24, 198.51.100.0/24 } keep state
-pass in  quick inet from { 192.0.2.0/24, 198.51.100.0/24 } to 192.0.2.15 keep state
+# Your Mac's address in the tunnel: Address in the configuration, without the mask
+tunnel = "192.0.2.15"
+
+# Your organization's networks: AllowedIPs in the configuration
+networks = "{ 192.0.2.0/24, 198.51.100.0/24 }"
+
+# Allow connections from your Mac to these networks, and from these networks to your Mac
+pass out quick inet from $tunnel to $networks keep state
+pass in  quick inet from $networks to $tunnel keep state
 ```
 
+The addresses are those of the example configuration above. Replace them with the ones in your tunnel's configuration, and leave the two `pass` lines as they are. List only IPv4 addresses here. If your tunnel also has an IPv6 address, add the same lines for IPv6, with `inet6` instead of `inet`:
+
 ```
-sudo pfctl -a main/wireguard-fork -f wireguard-fork-pf.conf   # load
-sudo pfctl -a main/wireguard-fork -sr                         # show
-sudo pfctl -a main/wireguard-fork -F rules                    # remove
+tunnel6 = "2001:db8:1::15"
+networks6 = "{ 2001:db8:1::/64, 2001:db8:2::/48 }"
+pass out quick inet6 from $tunnel6 to $networks6 keep state
+pass in  quick inet6 from $networks6 to $tunnel6 keep state
 ```
 
-The rules cover only traffic between the tunnel and those networks; NordVPN's protection of everything else stays. They survive a reconnect of NordVPN (tested on 2026-12-05), but not a restart of the Mac: load them again after it. A TCP connection opened before the rules were loaded stays blocked; open it again. For a tunnel nested in this one, add the same two rules for its address and networks. Another VPN with a firewall may use other anchors: look at `sudo pfctl -sr` while it is connected.
+**2. Load the rules.** Open Terminal, go to the folder with the file, and run the command below. It asks for your password, because only an administrator can change the firewall:
+
+```
+cd ~
+sudo pfctl -a main/old-vpn-app -f old-vpn-app-pf.conf
+```
+
+`pfctl` prints a warning that `-f` could flush the system's rules. The command replaces only the rules under the name `main/old-vpn-app`.
+
+**3. Check them.** Open a site of your organization. A connection opened before the rules were loaded stays blocked; open it again. To show the loaded rules, or to remove them:
+
+```
+sudo pfctl -a main/old-vpn-app -sr        # show
+sudo pfctl -a main/old-vpn-app -F rules   # remove
+```
+
+The rules survive a reconnect of NordVPN (tested on 2026-12-05), but not a restart of the Mac: repeat step 2 after it. Repeat it also when you change the file.
+
+The rules cover only traffic between your Mac's address in the tunnel and those networks; NordVPN's protection of everything else stays. For each further tunnel, also one nested in this one, add the same lines to the file, with other names for `tunnel` and `networks`.
+
+**Why the name starts with `main/`:** NordVPN's ruleset evaluates the rules under `main/` first, so they pass the traffic before NordVPN blocks it. Another VPN with a firewall may use another name: run `sudo pfctl -sr` while it is connected, and look for a line such as `anchor "main/*"`.
 
 ## Comparison with other macOS clients
 
