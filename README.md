@@ -80,7 +80,7 @@ A tunnel to your organization can run next to a VPN that carries all other traff
 
 1. **Routes:** in `AllowedIPs`, list only the organization's networks, including its DNS servers, instead of `0.0.0.0/0, ::/0`. macOS sends each packet along the most specific matching route, so these networks go into the tunnel and everything else follows the other VPN's default route.
 2. **DNS:** list the organization's DNS servers in `DNS`, and its domains in `DNSMatchDomains`. macOS then sends only queries for names under these domains to the tunnel's DNS servers. Without `DNSMatchDomains`, all queries go to the tunnel's servers. Without a DNS server in `DNS`, `DNSMatchDomains` has no effect. If a DNS server is not in `AllowedIPs`, lookups for these domains time out. macOS can also complete short names, such as `wiki` to `wiki.corp.example.com`. To switch this on, add `corp.example.com` to `DNS` too, spelled as in `DNSMatchDomains`: `DNS = 192.0.2.1, corp.example.com`. If `DNSMatchDomains` lists several domains, macOS has a limitation: it completes short names either with all of them or with none, so adding one of them to `DNS` switches this on for all.
-3. **MTU:** set the tunnel's MTU at least 80 bytes (WireGuard's overhead) below the other VPN's, e.g. 1340 inside NordVPN's NordLynx (1420). A tunnel nested in this one needs another 80 bytes less, e.g. 1260.
+3. **MTU:** set the tunnel's MTU at least 80 bytes (WireGuard's overhead) below the other VPN's, e.g. 1340 inside NordVPN's NordLynx (1420). A tunnel that runs inside this tunnel needs another 80 bytes less, e.g. 1260.
 4. Connect the other VPN first, then activate the tunnel.
 
 ```
