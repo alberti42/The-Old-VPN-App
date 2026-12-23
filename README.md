@@ -72,13 +72,15 @@ Each review is kept by its author, in their own gist.
 
 The changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
-## Next to NordVPN or another VPN: split tunnel and split DNS
+## Next to NordVPN or another VPN
 
-A tunnel to your organization can run next to a VPN that carries all other traffic, such as NordVPN. The tunnel then carries only the organization's networks and the DNS queries for its domains.
+A tunnel to your organization can run next to a VPN that carries all other traffic, such as NordVPN. The tunnel then carries only the organization's networks and the DNS queries for its domains. Configure the tunnel as described in the first section below. If the other VPN has a firewall, as NordVPN does, also follow the second.
+
+### Split tunnel and split DNS
 
 1. **Routes:** in `AllowedIPs`, list only the organization's networks, including its DNS servers, instead of `0.0.0.0/0, ::/0`. macOS sends each packet along the most specific matching route, so these networks go into the tunnel and everything else follows the other VPN's default route.
-2. **DNS:** list the organization's DNS servers in `DNS`, and its domains in `DNSMatchDomains`. macOS then sends only queries for names under these domains to the tunnel's DNS servers. Without `DNSMatchDomains`, all queries go to the tunnel's servers. Without a DNS server in `DNS`, `DNSMatchDomains` has no effect. If a DNS server is not in `AllowedIPs`, lookups for these domains time out. To also complete short names, such as `wiki` to `wiki.corp.example.com`, list at least one of these domains in `DNS` too; macOS then completes short names with all the domains in `DNSMatchDomains`.
-3. **MTU:** set the tunnel's MTU at least 80 bytes (WireGuard's overhead) below the other VPN's, e.g. 1340 inside NordVPN's NordLynx (1420). A tunnel nested in this one needs another 80 bytes less, e.g. 1260.
+2. **DNS:** list the organization's DNS servers in `DNS`, and its domains in `DNSMatchDomains`. macOS then sends only queries for names under these domains to the tunnel's DNS servers. Without `DNSMatchDomains`, all queries go to the tunnel's servers. Without a DNS server in `DNS`, `DNSMatchDomains` has no effect. If a DNS server is not in `AllowedIPs`, lookups for these domains time out. macOS can also complete short names, such as `wiki` to `wiki.corp.example.com`. To switch this on, add `corp.example.com` to `DNS` too, spelled as in `DNSMatchDomains`: `DNS = 192.0.2.1, corp.example.com`. If `DNSMatchDomains` lists several domains, macOS has a limitation: it completes short names either with all of them or with none, so adding one of them to `DNS` switches this on for all.
+3. **MTU:** set the tunnel's MTU at least 80 bytes (WireGuard's overhead) below the other VPN's, e.g. 1340 inside NordVPN's NordLynx (1420). A tunnel that runs inside this tunnel needs another 80 bytes less, e.g. 1260.
 4. Connect the other VPN first, then activate the tunnel.
 
 ```
@@ -99,21 +101,7 @@ The official WireGuard apps, `wg-quick` and earlier versions of this fork reject
 
 ### VPNs with a firewall, such as NordVPN
 
-NordVPN's firewall blocks all traffic except through its own tunnel, and allows DNS only through it. The tunnel then completes its handshake, but everything it carries is dropped, DNS included. An exception in NordVPN's firewall fixes this. NordVPN's ruleset evaluates the anchors under `main/` first (`sudo pfctl -sr` shows `anchor "main/*"`), so rules loaded there pass before NordVPN blocks. Match the tunnel's address and the organization's networks, since the tunnel's interface number changes at every connect:
-
-```
-# wireguard-fork-pf.conf: your tunnel address, and the networks behind the tunnel
-pass out quick inet from 192.0.2.15 to { 192.0.2.0/24, 198.51.100.0/24 } keep state
-pass in  quick inet from { 192.0.2.0/24, 198.51.100.0/24 } to 192.0.2.15 keep state
-```
-
-```
-sudo pfctl -a main/wireguard-fork -f wireguard-fork-pf.conf   # load
-sudo pfctl -a main/wireguard-fork -sr                         # show
-sudo pfctl -a main/wireguard-fork -F rules                    # remove
-```
-
-The rules cover only traffic between the tunnel and those networks; NordVPN's protection of everything else stays. They survive a reconnect of NordVPN (tested on 2026-12-05), but not a restart of the Mac: load them again after it. A TCP connection opened before the rules were loaded stays blocked; open it again. For a tunnel nested in this one, add the same two rules for its address and networks. Another VPN with a firewall may use other anchors: look at `sudo pfctl -sr` while it is connected.
+NordVPN's firewall blocks all traffic except through its own tunnel, and allows DNS only through it. Your tunnel then completes its handshake, but everything it carries is dropped, DNS included. To fix this, add an exception to NordVPN's firewall: a few rules that allow the traffic between your Mac and your organization's networks. The page ["Using a tunnel next to a VPN with a firewall"](docs/firewall-exception.md) explains how to write the rules, and how to install them with a script that loads them again at every start of the Mac.
 
 ## Comparison with other macOS clients
 
