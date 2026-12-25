@@ -31,6 +31,13 @@ extension FileManager {
         return sharedFolderURL?.appendingPathComponent("tunnel-log.bin")
     }
 
+    #if os(iOS)
+    /* The app writes this file, and the extension reads it: see OuterTunnels. */
+    static var outerTunnelsFileURL: URL? {
+        return sharedFolderURL?.appendingPathComponent("outer-tunnels.plist")
+    }
+    #endif
+
     #if os(macOS)
     /* The network extension is a system extension and runs as root, so its
      * app group folder is not the app's. It writes its log and its last error

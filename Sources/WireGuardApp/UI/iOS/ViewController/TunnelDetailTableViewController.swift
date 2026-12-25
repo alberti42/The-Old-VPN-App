@@ -40,6 +40,7 @@ class TunnelDetailTableViewController: UITableViewController {
     private var peerFieldIsVisible = [[Bool]]()
 
     private var statusObservationToken: AnyObject?
+    private var innerTunnelObservationToken: AnyObject?
     private var onDemandObservationToken: AnyObject?
     private var reloadRuntimeConfigurationTimer: Timer?
 
@@ -58,6 +59,15 @@ class TunnelDetailTableViewController: UITableViewController {
             if tunnel.status == .active {
                 self.startUpdatingRuntimeConfiguration()
             } else if tunnel.status == .inactive {
+                self.reloadRuntimeConfiguration()
+                self.stopUpdatingRuntimeConfiguration()
+            }
+        }
+        innerTunnelObservationToken = tunnel.observe(\.innerTunnel) { [weak self] tunnel, _ in
+            guard let self = self else { return }
+            if tunnel.isRunning {
+                self.startUpdatingRuntimeConfiguration()
+            } else {
                 self.reloadRuntimeConfiguration()
                 self.stopUpdatingRuntimeConfiguration()
             }
@@ -108,7 +118,7 @@ class TunnelDetailTableViewController: UITableViewController {
     }
 
     override func viewWillAppear(_ animated: Bool) {
-        if tunnel.status == .active {
+        if tunnel.isRunning {
             self.startUpdatingRuntimeConfiguration()
         }
     }
@@ -378,11 +388,20 @@ extension TunnelDetailTableViewController {
                 text = tr("tunnelStatusOnDemandDisabled")
             }
 
+            if status == .inactive, let innerTunnel = tunnel.innerTunnel {
+                text = tr(format: "tunnelStatusUsedBy (%@)", innerTunnel.name)
+                cell.switchView.setOn(true, animated: true)
+                cell.switchView.onTintColor = UIColor.systemGreen
+            }
+
             cell.textLabel?.text = text
         }
 
         update(cell: cell, with: tunnel)
         cell.statusObservationToken = tunnel.observe(\.status) { [weak cell] tunnel, _ in
+            update(cell: cell, with: tunnel)
+        }
+        cell.innerTunnelObservationToken = tunnel.observe(\.innerTunnel) { [weak cell] tunnel, _ in
             update(cell: cell, with: tunnel)
         }
         cell.isOnDemandEnabledObservationToken = tunnel.observe(\.isActivateOnDemandEnabled) { [weak cell] tunnel, _ in

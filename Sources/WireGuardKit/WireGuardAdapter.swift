@@ -370,6 +370,21 @@ public class WireGuardAdapter {
         }
     }
 
+    #if os(iOS)
+    /// Returns the runtime configurations of the tunnels given to `start` as
+    /// `outerTunnelConfigurations`, in the same order; nil for one that does
+    /// not run at the moment.
+    public func getOuterRuntimeConfigurations(completionHandler: @escaping ([String?]) -> Void) {
+        workQueue.async {
+            completionHandler(self.outerTunnels.map { tunnel in
+                guard let handle = tunnel.handle, let settings = wgGetConfig(handle) else { return nil }
+                defer { free(settings) }
+                return String(cString: settings)
+            })
+        }
+    }
+    #endif
+
     /// Start the tunnel tunnel.
     /// - Parameters:
     ///   - tunnelConfiguration: tunnel configuration.
@@ -723,10 +738,10 @@ public class WireGuardAdapter {
         return handle
     }
 
-    /// Log the memory, the handshakes and the dropped packets every 10 seconds.
+    /// Log the memory, the handshakes and the dropped packets, at first and every 10 minutes.
     private func startReporting(handles: [(name: String, handle: Int32)]) {
         let timer = DispatchSource.makeTimerSource(queue: workQueue)
-        timer.schedule(deadline: .now() + 5, repeating: 10)
+        timer.schedule(deadline: .now() + 5, repeating: 600, leeway: .seconds(60))
         timer.setEventHandler { [weak self] in
             guard let self = self, let mergerHandle = self.mergerHandle else { return }
             var info = task_vm_info_data_t()

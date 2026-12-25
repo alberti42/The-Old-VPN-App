@@ -55,6 +55,11 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     }
     #endif
 
+    #if os(iOS)
+    /// The keychain references of the tunnels that run in the background.
+    private var outerTunnelReferences = [Data]()
+    #endif
+
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         let activationAttemptId = options?["activationAttemptId"] as? String
         #if os(macOS)
@@ -85,10 +90,11 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
 
         // Start the tunnel
         #if os(iOS)
-        // The app passes the keychain references of the tunnels that carry this one.
-        let outerTunnelConfigurations = (options?["OuterTunnels"] as? [Data] ?? []).compactMap { reference in
-            Keychain.openReference(called: reference).flatMap { try? TunnelConfiguration(fromWgQuickConfig: $0) }
+        let outerTunnels = (tunnelProviderProtocol.passwordReference.map { OuterTunnels.references(for: $0) } ?? []).compactMap { reference in
+            Keychain.openReference(called: reference).flatMap { try? TunnelConfiguration(fromWgQuickConfig: $0) }.map { (reference: reference, configuration: $0) }
         }
+        outerTunnelReferences = outerTunnels.map { $0.reference }
+        let outerTunnelConfigurations = outerTunnels.map { $0.configuration }
         #else
         let outerTunnelConfigurations = [TunnelConfiguration]()
         #endif
@@ -223,9 +229,19 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
                 }
                 completionHandler(data)
             }
-        } else {
-            completionHandler(nil)
+            return
         }
+        #if os(iOS)
+        if messageData == OuterTunnels.statesMessage {
+            let references = outerTunnelReferences
+            adapter.getOuterRuntimeConfigurations { settings in
+                let states = zip(references, settings).map { OuterTunnels.State(passwordReference: $0, settings: $1) }
+                completionHandler(try? PropertyListEncoder().encode(states))
+            }
+            return
+        }
+        #endif
+        completionHandler(nil)
     }
 }
 

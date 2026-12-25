@@ -33,6 +33,10 @@ class TunnelsManager {
         tunnels = tunnelProviders.map { TunnelContainer(tunnel: $0) }.sorted { TunnelsManager.tunnelNameIsLessThan($0.name, $1.name) }
         startObservingTunnelStatuses()
         startObservingTunnelConfigurations()
+        #if os(iOS)
+        saveOuterTunnels()
+        refreshInnerTunnels()
+        #endif
     }
 
     static func create(completionHandler: @escaping (Result<TunnelsManager, TunnelsManagerError>) -> Void) {
@@ -120,6 +124,10 @@ class TunnelsManager {
                     self.tunnelsListDelegate?.tunnelAdded(at: self.tunnels.firstIndex(of: tunnel)!)
                 }
             }
+            #if os(iOS)
+            self.saveOuterTunnels()
+            self.refreshInnerTunnels()
+            #endif
         }
     }
 
@@ -252,7 +260,16 @@ class TunnelsManager {
             tunnelProviderManager.setTunnelConfiguration(tunnelConfiguration)
             isTunnelConfigurationChanged = true
         }
+        #if os(iOS)
+        // Enabling a tunnel disables the others in iOS, and with that the tunnel
+        // in whose background this one runs.
+        let innerTunnel = tunnel.innerTunnel
+        if innerTunnel == nil {
+            tunnelProviderManager.isEnabled = true
+        }
+        #else
         tunnelProviderManager.isEnabled = true
+        #endif
 
         let isActivatingOnDemand = !tunnelProviderManager.isOnDemandEnabled && shouldEnsureOnDemandEnabled
         onDemandOption.apply(on: tunnelProviderManager)
@@ -285,6 +302,12 @@ class TunnelsManager {
                     tunnel.status = .restarting
                     (tunnel.tunnelProvider.connection as? NETunnelProviderSession)?.stopTunnel()
                 }
+                #if os(iOS)
+                if let innerTunnel = innerTunnel, innerTunnel.status == .active || innerTunnel.status == .reasserting {
+                    innerTunnel.status = .restarting
+                    (innerTunnel.tunnelProvider.connection as? NETunnelProviderSession)?.stopTunnel()
+                }
+                #endif
             }
 
             if isActivatingOnDemand {
@@ -445,17 +468,42 @@ class TunnelsManager {
     }
 
     #if os(iOS)
-    /// Finds the tunnels through which the server of `tunnel` is reached.
-    private func findOuterTunnels(of tunnel: TunnelContainer) {
-        tunnel.outerTunnels = []
-        var candidates = tunnels.filter { $0 !== tunnel }.compactMap { container in
-            container.tunnelConfiguration.map { (container: container, configuration: $0) }
+    /// Finds for each tunnel those through which its server is reached, and
+    /// saves them for the extension.
+    private func saveOuterTunnels() {
+        let configured = tunnels.compactMap { tunnel -> (reference: Data, configuration: TunnelConfiguration)? in
+            guard let reference = tunnel.passwordReference, let configuration = tunnel.tunnelConfiguration else { return nil }
+            return (reference, configuration)
         }
-        var inner = tunnel.tunnelConfiguration
-        while let index = inner?.indexOfOuterTunnel(among: candidates.map { $0.configuration }) {
-            let outer = candidates.remove(at: index)
-            tunnel.outerTunnels.append(outer.container)
-            inner = outer.configuration
+        var references = [Data: [Data]]()
+        for (index, tunnel) in configured.enumerated() {
+            var candidates = configured
+            candidates.remove(at: index)
+            var inner = tunnel.configuration
+            while let outerIndex = inner.indexOfOuterTunnel(among: candidates.map { $0.configuration }) {
+                let outer = candidates.remove(at: outerIndex)
+                references[tunnel.reference, default: []].append(outer.reference)
+                inner = outer.configuration
+            }
+        }
+        OuterTunnels.save(references)
+    }
+
+    /// Asks the extension which tunnels it runs in the background of the active
+    /// one, and marks them.
+    private func refreshInnerTunnels() {
+        guard let activeTunnel = tunnels.first(where: { $0.status == .active }) else {
+            tunnels.forEach { $0.innerTunnel = nil }
+            return
+        }
+        activeTunnel.getOuterTunnelStates { [weak self] states in
+            DispatchQueue.main.async {
+                guard let self = self, activeTunnel.status == .active else { return }
+                let references = states.map { $0.passwordReference }
+                for tunnel in self.tunnels {
+                    tunnel.innerTunnel = tunnel.passwordReference.map { references.contains($0) } == true ? activeTunnel : nil
+                }
+            }
         }
     }
     #endif
@@ -502,7 +550,7 @@ class TunnelsManager {
         tunnel.status = .active
         #else
         #if os(iOS)
-        findOuterTunnels(of: tunnel)
+        saveOuterTunnels()
         #endif
         tunnel.startActivation(activationDelegate: activationDelegate)
         #endif
@@ -513,6 +561,15 @@ class TunnelsManager {
     }
 
     func startDeactivation(of tunnel: TunnelContainer) {
+        #if os(iOS)
+        if tunnel.status == .inactive, let innerTunnel = tunnel.innerTunnel {
+            // The tunnel that needs this one cannot work without it.
+            setOnDemandEnabled(false, on: innerTunnel) { [weak self] error in
+                if error == nil { self?.startDeactivation(of: innerTunnel) }
+            }
+            return
+        }
+        #endif
         tunnel.isAttemptingActivation = false
         guard tunnel.status != .inactive && tunnel.status != .deactivating else { return }
         if tunnel.status == .restarting {
@@ -529,6 +586,9 @@ class TunnelsManager {
 
     func refreshStatuses() {
         tunnels.forEach { $0.refreshStatus() }
+        #if os(iOS)
+        refreshInnerTunnels()
+        #endif
     }
 
     #if os(iOS)
@@ -537,7 +597,7 @@ class TunnelsManager {
             guard let self = self else { return }
             if tunnel.status == .inactive {
                 if let waitingTunnel = self.tunnels.first(where: { $0.status == .waiting }) {
-                    self.findOuterTunnels(of: waitingTunnel)
+                    self.saveOuterTunnels()
                     waitingTunnel.startActivation(activationDelegate: self.activationDelegate)
                 }
                 self.waiteeObservationToken = nil
@@ -576,13 +636,19 @@ class TunnelsManager {
 
             if tunnel.status == .restarting && session.status == .disconnected {
                 #if os(iOS)
-                self.findOuterTunnels(of: tunnel)
+                self.saveOuterTunnels()
                 #endif
                 tunnel.startActivation(activationDelegate: self.activationDelegate)
+                #if os(iOS)
+                self.refreshInnerTunnels()
+                #endif
                 return
             }
 
             tunnel.refreshStatus()
+            #if os(iOS)
+            self.refreshInnerTunnels()
+            #endif
         }
     }
 
@@ -680,7 +746,48 @@ class TunnelContainer: NSObject {
         super.init()
     }
 
+    #if os(iOS)
+    /// The active tunnel in whose background the extension runs this one, if
+    /// any. The status of this one is then `.inactive`, as iOS reports it.
+    @objc dynamic fileprivate(set) weak var innerTunnel: TunnelContainer?
+
+    fileprivate var passwordReference: Data? {
+        return (tunnelProvider.protocolConfiguration as? NETunnelProviderProtocol)?.passwordReference
+    }
+
+    fileprivate func getOuterTunnelStates(completionHandler: @escaping ([OuterTunnels.State]) -> Void) {
+        do {
+            guard let session = tunnelProvider.connection as? NETunnelProviderSession else { return completionHandler([]) }
+            try session.sendProviderMessage(OuterTunnels.statesMessage) { data in
+                completionHandler(data.flatMap { try? PropertyListDecoder().decode([OuterTunnels.State].self, from: $0) } ?? [])
+            }
+        } catch {
+            completionHandler([])
+        }
+    }
+    #endif
+
+    /// Whether the tunnel runs, by itself or in the background of another one.
+    var isRunning: Bool {
+        #if os(iOS)
+        if innerTunnel != nil { return true }
+        #endif
+        return status == .active
+    }
+
     func getRuntimeTunnelConfiguration(completionHandler: @escaping ((TunnelConfiguration?) -> Void)) {
+        #if os(iOS)
+        if status == .inactive, let innerTunnel = innerTunnel {
+            innerTunnel.getOuterTunnelStates { states in
+                guard let base = self.tunnelConfiguration, let settings = states.first(where: { $0.passwordReference == self.passwordReference })?.settings else {
+                    completionHandler(self.tunnelConfiguration)
+                    return
+                }
+                completionHandler((try? TunnelConfiguration(fromUapiConfig: settings, basedOn: base)) ?? base)
+            }
+            return
+        }
+        #endif
         guard status != .inactive, let session = tunnelProvider.connection as? NETunnelProviderSession else {
             completionHandler(tunnelConfiguration)
             return
@@ -703,11 +810,6 @@ class TunnelContainer: NSObject {
         }
         status = TunnelStatus(from: tunnelProvider.connection.status)
     }
-
-    /// The tunnels that must run together with this one, because its server is
-    /// reachable only through them. iOS allows one active VPN at a time, so the
-    /// extension runs them behind this one.
-    fileprivate var outerTunnels = [TunnelContainer]()
 
     fileprivate func startActivation(recursionCount: UInt = 0, lastError: Error? = nil, activationDelegate: TunnelsManagerActivationDelegate?) {
         if recursionCount >= 8 {
@@ -749,13 +851,6 @@ class TunnelContainer: NSObject {
             // The system extension runs as root and cannot read the login keychain.
             if let wgQuickConfig = tunnelConfiguration?.asWgQuickConfig() {
                 options["WgQuickConfig"] = wgQuickConfig as NSString
-            }
-            #endif
-            #if os(iOS)
-            let references = outerTunnels.compactMap { ($0.tunnelProvider.protocolConfiguration as? NETunnelProviderProtocol)?.passwordReference }
-            if !references.isEmpty {
-                wg_log(.info, message: "startActivation: '\(name)' runs through \(outerTunnels.map { "'\($0.name)'" }.joined(separator: ", "))")
-                options["OuterTunnels"] = references as NSArray
             }
             #endif
             try (tunnelProvider.connection as? NETunnelProviderSession)?.startTunnel(options: options)
