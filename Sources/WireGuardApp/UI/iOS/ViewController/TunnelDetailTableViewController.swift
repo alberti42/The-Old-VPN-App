@@ -302,8 +302,7 @@ extension TunnelDetailTableViewController {
             let status = tunnel.status
             let isOnDemandEngaged = tunnel.isActivateOnDemandEnabled
 
-            let isSwitchOn = (status == .activating || status == .active || isOnDemandEngaged)
-            cell.switchView.setOn(isSwitchOn, animated: true)
+            cell.switchView.setOn(tunnel.isSwitchedOn, animated: true)
 
             if isOnDemandEngaged && !(status == .activating || status == .active) {
                 cell.switchView.onTintColor = UIColor.systemYellow
@@ -331,11 +330,6 @@ extension TunnelDetailTableViewController {
 
             if tunnel.hasOnDemandRules {
                 text += isOnDemandEngaged ? tr("tunnelStatusAddendumOnDemand") : ""
-                cell.switchView.isUserInteractionEnabled = true
-                cell.isEnabled = true
-            } else {
-                cell.switchView.isUserInteractionEnabled = (status == .inactive || status == .active)
-                cell.isEnabled = (status == .inactive || status == .active)
             }
 
             if tunnel.hasOnDemandRules && !isOnDemandEngaged && status == .inactive {

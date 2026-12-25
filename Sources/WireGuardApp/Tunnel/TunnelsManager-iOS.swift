@@ -14,6 +14,7 @@ protocol TunnelsManagerListDelegate: AnyObject {
     func tunnelModified(at index: Int)
     func tunnelMoved(from oldIndex: Int, to newIndex: Int)
     func tunnelRemoved(at index: Int, tunnel: TunnelContainer)
+    func tunnelStatusesRefreshed()
 }
 
 protocol TunnelsManagerActivationDelegate: AnyObject {
@@ -204,6 +205,7 @@ class TunnelsManager {
             try changeList { list in
                 list.tunnels = list.tunnels.map { $0.name == oldName ? TunnelList.Tunnel(name: newName, passwordReference: newReference) : $0 }
                 list.switchedOn = list.switchedOn.map { $0 == oldName ? newName : $0 }
+                list.previous = list.previous?.map { $0 == oldName ? newName : $0 }
             }
         } catch {
             if isConfigurationChanged { Keychain.deleteReference(called: newReference) }
@@ -224,6 +226,8 @@ class TunnelsManager {
 
         if isConfigurationChanged && tunnel.status != .inactive {
             restartVPN()
+        } else {
+            refreshStatuses()
         }
         completionHandler(nil)
     }
@@ -238,6 +242,7 @@ class TunnelsManager {
             try changeList { list in
                 list.tunnels.removeAll { $0.name == tunnel.name }
                 list.switchedOn.removeAll { $0 == tunnel.name }
+                list.previous?.removeAll { $0 == tunnel.name }
             }
         } catch {
             completionHandler(.systemErrorOnRemoveTunnel(systemError: error))
@@ -258,6 +263,7 @@ class TunnelsManager {
         }
         RecentTunnelsTracker.handleTunnelRemoved(tunnelName: tunnel.name)
         tunnelsListDelegate?.tunnelRemoved(at: index, tunnel: tunnel)
+        refreshStatuses()
         completionHandler(nil)
     }
 
@@ -343,28 +349,43 @@ class TunnelsManager {
 
     // MARK: Switching tunnels on and off
 
+    // The user can switch tunnels while the VPN starts or stops. The list says
+    // at once which tunnels are to run, and the next start applies all changes
+    // made until then.
+
+    /// Switches on this tunnel, and no other one.
     func startActivation(of tunnel: TunnelContainer) {
         guard tunnels.contains(tunnel) else { return } // Ensure it's not deleted
         #if targetEnvironment(simulator)
         tunnel.status = .active
         #else
-        guard tunnel.status == .inactive && !tunnel.isActivateOnDemandEnabled else {
-            activationDelegate?.tunnelActivationAttemptFailed(tunnel: tunnel, error: .tunnelIsNotInactive)
-            return
-        }
-        let isAnotherOneOn = tunnels.contains { ![.inactive, .deactivating].contains($0.status) || $0.isActivateOnDemandEnabled }
+        guard !tunnel.isSwitchedOn else { return }
+        switchOn([tunnel])
+        #endif
+    }
+
+    private func switchOn(_ newTunnels: [TunnelContainer]) {
+        guard let firstTunnel = newTunnels.first else { return }
+        let isAnotherOneOn = isAnyTunnelSwitchedOn
         do {
-            try changeList { $0.switchedOn = (isAnotherOneOn ? $0.switchedOn : []) + [tunnel.name] }
+            try changeList { list in
+                if !isAnotherOneOn {
+                    // Stopped as a whole outside the app
+                    if list.switchedOn.count > 1 { list.previous = list.switchedOn }
+                    list.switchedOn = []
+                }
+                list.switchedOn += newTunnels.map { $0.name }
+            }
         } catch {
-            activationDelegate?.tunnelActivationAttemptFailed(tunnel: tunnel, error: .failedWhileSaving(systemError: error))
+            activationDelegate?.tunnelActivationAttemptFailed(tunnel: firstTunnel, error: .failedWhileSaving(systemError: error))
             return
         }
-        RecentTunnelsTracker.handleTunnelActivated(tunnelName: tunnel.name)
+        newTunnels.forEach { RecentTunnelsTracker.handleTunnelActivated(tunnelName: $0.name) }
         if hasOnDemandRules && !isAnotherOneOn {
             // iOS starts the VPN as soon as the rules allow it.
             setOnDemandEnabled(true) { [weak self] error in
                 if let error = error {
-                    self?.activationDelegate?.tunnelActivationAttemptFailed(tunnel: tunnel, error: .failedWhileSaving(systemError: error))
+                    self?.activationDelegate?.tunnelActivationAttemptFailed(tunnel: firstTunnel, error: .failedWhileSaving(systemError: error))
                 }
                 self?.refreshStatuses()
             }
@@ -376,14 +397,35 @@ class TunnelsManager {
         } else {
             startVPN()
         }
-        #endif
+    }
+
+    var isAnyTunnelSwitchedOn: Bool {
+        return tunnels.contains { $0.isSwitchedOn }
+    }
+
+    /// The tunnels that ran together before the VPN was last switched off as a
+    /// whole, in the app or in the iOS settings, and that are off now.
+    var previousTunnels: [TunnelContainer] {
+        let wasStoppedAsAWhole = !isAnyTunnelSwitchedOn && list.switchedOn.count > 1
+        let names = wasStoppedAsAWhole ? list.switchedOn : list.previous ?? list.switchedOn
+        return names.compactMap { tunnel(named: $0) }.filter { !$0.isSwitchedOn }
+    }
+
+    func startActivationOfPreviousTunnels() {
+        switchOn(previousTunnels)
+    }
+
+    func startDeactivationOfAllTunnels() {
+        guard isAnyTunnelSwitchedOn else { return }
+        try? changeList { $0.previous = $0.switchedOn }
+        stopVPN()
     }
 
     func startDeactivation(of tunnel: TunnelContainer) {
         #if targetEnvironment(simulator)
         tunnel.status = .inactive
         #else
-        guard list.switchedOn.contains(tunnel.name), tunnel.status != .inactive || tunnel.isActivateOnDemandEnabled else { return }
+        guard tunnel.isSwitchedOn else { return }
         guard list.switchedOn != [tunnel.name] else {
             stopVPN()
             return
@@ -563,6 +605,7 @@ class TunnelsManager {
                           isActivateOnDemandEnabled: isSwitchedOn && isOnDemandEnabled,
                           hasOnDemandRules: hasOnDemandRules)
         }
+        tunnelsListDelegate?.tunnelStatusesRefreshed()
         #endif
     }
 
@@ -632,6 +675,11 @@ class TunnelContainer: NSObject {
     /// Whether iOS starts this tunnel by itself, because it is switched on.
     @objc dynamic private(set) var isActivateOnDemandEnabled = false
     @objc dynamic private(set) var hasOnDemandRules = false
+
+    /// Whether the user wants this tunnel to run, also while the VPN starts.
+    var isSwitchedOn: Bool {
+        return ![.inactive, .deactivating].contains(status) || isActivateOnDemandEnabled
+    }
 
     fileprivate weak var tunnelsManager: TunnelsManager?
 

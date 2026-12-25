@@ -126,8 +126,7 @@ class TunnelListCell: UITableViewCell {
         let status = tunnel.status
         let isOnDemandEngaged = tunnel.isActivateOnDemandEnabled
 
-        let shouldSwitchBeOn = ((status != .deactivating && status != .inactive) || isOnDemandEngaged)
-        statusSwitch.setOn(shouldSwitchBeOn, animated: true)
+        statusSwitch.setOn(tunnel.isSwitchedOn, animated: true)
 
         if isOnDemandEngaged && !(status == .activating || status == .active) {
             statusSwitch.onTintColor = UIColor.systemYellow
@@ -135,12 +134,12 @@ class TunnelListCell: UITableViewCell {
             statusSwitch.onTintColor = UIColor.systemGreen
         }
 
-        statusSwitch.isUserInteractionEnabled = (status == .inactive || status == .active)
+        // Also while the VPN starts or stops: the manager applies the change then.
+        statusSwitch.isUserInteractionEnabled = true
 
         if tunnel.hasOnDemandRules {
             onDemandLabel.text = isOnDemandEngaged ? tr("tunnelListCaptionOnDemand") : ""
             busyIndicator.stopAnimating()
-            statusSwitch.isUserInteractionEnabled = true
         } else {
             onDemandLabel.text = ""
             if status == .inactive || status == .active {
@@ -148,7 +147,6 @@ class TunnelListCell: UITableViewCell {
             } else {
                 busyIndicator.startAnimating()
             }
-            statusSwitch.isUserInteractionEnabled = (status == .inactive || status == .active)
         }
     }
 
