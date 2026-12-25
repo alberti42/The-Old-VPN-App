@@ -67,6 +67,15 @@ class TunnelDetailTableViewController: NSViewController {
         return button
     }()
 
+    let updateKeysButton: NSButton = {
+        let button = NSButton()
+        button.title = tr("updateKeysButtonTitle")
+        button.setButtonType(.momentaryPushIn)
+        button.bezelStyle = .rounded
+        button.toolTip = tr("macToolTipUpdateKeys")
+        return button
+    }()
+
     let box: NSBox = {
         let box = NSBox()
         box.titlePosition = .noTitle
@@ -123,6 +132,9 @@ class TunnelDetailTableViewController: NSViewController {
         editButton.target = self
         editButton.action = #selector(handleEditTunnelAction)
 
+        updateKeysButton.target = self
+        updateKeysButton.action = #selector(handleUpdateKeysAction)
+
         let clipView = NSClipView()
         clipView.documentView = tableView
 
@@ -138,9 +150,11 @@ class TunnelDetailTableViewController: NSViewController {
         containerView.addSubview(box)
         containerView.addSubview(scrollView)
         containerView.addSubview(editButton)
+        containerView.addSubview(updateKeysButton)
         box.translatesAutoresizingMaskIntoConstraints = false
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         editButton.translatesAutoresizingMaskIntoConstraints = false
+        updateKeysButton.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
             containerView.topAnchor.constraint(equalTo: scrollView.topAnchor),
@@ -152,7 +166,10 @@ class TunnelDetailTableViewController: NSViewController {
             scrollView.bottomAnchor.constraint(equalTo: bottomControlsContainer.topAnchor),
             bottomControlsContainer.bottomAnchor.constraint(equalTo: containerView.bottomAnchor),
             editButton.trailingAnchor.constraint(equalTo: bottomControlsContainer.trailingAnchor, constant: -1),
-            bottomControlsContainer.bottomAnchor.constraint(equalTo: editButton.bottomAnchor, constant: 1)
+            bottomControlsContainer.bottomAnchor.constraint(equalTo: editButton.bottomAnchor, constant: 1),
+            updateKeysButton.trailingAnchor.constraint(equalTo: editButton.leadingAnchor, constant: -8),
+            updateKeysButton.leadingAnchor.constraint(greaterThanOrEqualTo: bottomControlsContainer.leadingAnchor),
+            updateKeysButton.firstBaselineAnchor.constraint(equalTo: editButton.firstBaselineAnchor)
         ])
 
         NSLayoutConstraint.activate([
@@ -219,6 +236,42 @@ class TunnelDetailTableViewController: NSViewController {
             tunnelEditVC.delegate = self
             self.presentAsSheet(tunnelEditVC)
             self.tunnelEditVC = tunnelEditVC
+        }
+    }
+
+    /// Takes the keys and addresses from the configuration in the clipboard,
+    /// and clears the clipboard once they are saved, because it holds the
+    /// private key. An active tunnel restarts with the new keys.
+    @objc func handleUpdateKeysAction() {
+        guard let tunnelConfiguration = tunnel.tunnelConfiguration else {
+            ErrorPresenter.showErrorAlert(title: tr("macAlertCannotReadConfigTitle"), message: tr("alertTunnelActivationSavedConfigFailureMessage"), from: self)
+            return
+        }
+        let updatedConfiguration: TunnelConfiguration
+        let pasteboardChangeCount = NSPasteboard.general.changeCount
+        do {
+            updatedConfiguration = try tunnelConfiguration.updatingKeys(fromWgQuickConfig: NSPasteboard.general.string(forType: .string) ?? "")
+        } catch {
+            if let error = error as? WireGuardAppError {
+                ErrorPresenter.showErrorAlert(error: error, from: self)
+            }
+            return
+        }
+        updateKeysButton.isEnabled = false
+        tunnelsManager.modify(tunnel: tunnel, tunnelConfiguration: updatedConfiguration, onDemandOption: tunnel.onDemandOption) { [weak self] error in
+            if error == nil && NSPasteboard.general.changeCount == pasteboardChangeCount {
+                NSPasteboard.general.clearContents()
+            }
+            guard let self = self else { return }
+            self.updateKeysButton.isEnabled = true
+            // Another tunnel may have been selected in the meantime.
+            let sourceVC = self.view.window != nil ? self : nil
+            if let error = error {
+                ErrorPresenter.showErrorAlert(error: error, from: sourceVC)
+                return
+            }
+            self.tunnelSaved(tunnel: self.tunnel)
+            ErrorPresenter.showErrorAlert(title: tr("alertUpdateKeysDoneTitle"), message: tr("alertUpdateKeysDoneMessage"), from: sourceVC)
         }
     }
 

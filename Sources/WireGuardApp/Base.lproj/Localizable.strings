@@ -136,6 +136,14 @@
 "deletePeerConfirmationAlertButtonTitle" = "Delete";
 "deletePeerConfirmationAlertMessage" = "Delete this peer?";
 
+"updateKeysButtonTitle" = "Update keys from clipboard";
+"alertUpdateKeysDoneTitle" = "Keys updated";
+"alertUpdateKeysDoneMessage" = "The private key, the preshared key and the addresses were updated. The clipboard no longer contains them.";
+"alertUpdateKeysFailedTitle" = "Keys not updated";
+"alertUpdateKeysNotAConfigurationMessage" = "Copy the complete new configuration, from [Interface] to the last line, and try again.";
+"alertUpdateKeysDifferentServerMessage" = "The configuration in the clipboard is for a different server: the public keys of the peers do not match. Import it as a new tunnel.";
+"alertUpdateKeysSameKeysMessage" = "The configuration in the clipboard has the private key that this tunnel already uses.";
+
 "deleteTunnelButtonTitle" = "Delete tunnel";
 "deleteTunnelConfirmationAlertButtonTitle" = "Delete";
 "deleteTunnelConfirmationAlertMessage" = "Delete this tunnel?";
@@ -453,6 +461,7 @@
 // Mac tooltip
 
 "macToolTipEditTunnel" = "Edit tunnel (⌘E)";
+"macToolTipUpdateKeys" = "Copy the complete new configuration from the same server first. Updates the private key, the preshared key and the addresses, and keeps all other settings.";
 "macToolTipToggleStatus" = "Toggle status (⌘T)";
 
 // Mac log view
