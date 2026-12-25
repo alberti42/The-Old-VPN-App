@@ -20,7 +20,7 @@
 
 // Tunnels list menu
 
-"addTunnelMenuHeader" = "新增一個 WireGuard 通道";
+"addTunnelMenuHeader" = "新增一個通道";
 "addTunnelMenuImportFile" = "從檔案或是壓縮檔中建立";
 "addTunnelMenuQRCode" = "從 QR code 中建立";
 "addTunnelMenuFromScratch" = "從空白開始建立";

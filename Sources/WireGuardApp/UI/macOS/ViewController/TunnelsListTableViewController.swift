@@ -210,7 +210,7 @@ class TunnelsListTableViewController: NSViewController {
             savePanel.allowedFileTypes = ["zip"]
             savePanel.prompt = tr("macSheetButtonExportZip")
             savePanel.nameFieldLabel = tr("macNameFieldExportZip")
-            savePanel.nameFieldStringValue = "wireguard-export.zip"
+            savePanel.nameFieldStringValue = "tunnels-export.zip"
             let commentOutCheckbox = NSButton(checkboxWithTitle: tr("macExportCommentOutForkKeys"), target: nil, action: nil)
             commentOutCheckbox.toolTip = tr("macExportCommentOutForkKeysTooltip")
             let accessoryView = NSStackView(views: [commentOutCheckbox])
