@@ -99,9 +99,9 @@ extension MainViewController {
             if let tunnel = tunnelsManager.tunnel(named: tunnelName) {
                 tunnelsListVC.showTunnelDetail(for: tunnel, animated: false)
                 if shouldToggleStatus {
-                    if tunnel.status == .inactive {
+                    if tunnel.displayedStatus == .inactive {
                         tunnelsManager.startActivation(of: tunnel)
-                    } else if tunnel.status == .active {
+                    } else if tunnel.displayedStatus == .active {
                         tunnelsManager.startDeactivation(of: tunnel)
                     }
                 }

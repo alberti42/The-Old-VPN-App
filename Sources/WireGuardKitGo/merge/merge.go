@@ -59,6 +59,8 @@ type Config struct {
 
 	DNS          []netip.Addr // its DNS servers
 	MatchDomains []string     // the domains that these servers resolve
+
+	Priority int // of two members with the same allowed IPs, the lower one gets the packets
 }
 
 // Stats counts the packets that a Merger dropped, and the DNS queries that it
@@ -168,7 +170,13 @@ func (m *Merger) update() {
 			m.routes = append(m.routes, route{prefix.Masked(), member})
 		}
 	}
-	sort.SliceStable(m.routes, func(i, j int) bool { return m.routes[i].prefix.Bits() > m.routes[j].prefix.Bits() })
+	sort.SliceStable(m.routes, func(i, j int) bool {
+		a, b := m.routes[i], m.routes[j]
+		if a.prefix.Bits() != b.prefix.Bits() {
+			return a.prefix.Bits() > b.prefix.Bits()
+		}
+		return a.member.config.Priority < b.member.config.Priority
+	})
 	for _, member := range m.members {
 		for _, endpoint := range member.config.Endpoints {
 			outer := m.lookup(endpoint.Addr(), member)

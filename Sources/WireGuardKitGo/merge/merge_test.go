@@ -461,3 +461,39 @@ func TestRouting(t *testing.T) {
 		t.Error("b is still in use")
 	}
 }
+
+func TestPriority(t *testing.T) {
+	m := &Merger{}
+	add := func(name string, priority int, prefix string) *Member {
+		member := &Member{merger: m, config: Config{Name: name, Priority: priority, AllowedIPs: []netip.Prefix{netip.MustParsePrefix(prefix)}}}
+		m.members = append(m.members, member)
+		return member
+	}
+	add("late", 2, "10.0.0.0/8")
+	first := add("first", 0, "10.0.0.0/8")
+	specific := add("specific", 3, "10.1.0.0/16")
+	m.update()
+	if got := m.lookup(ip("10.2.0.1"), nil); got != first {
+		t.Errorf("same prefix: %v", got.config.Name)
+	}
+	if got := m.lookup(ip("10.1.0.1"), nil); got != specific {
+		t.Errorf("longer prefix: %v", got.config.Name)
+	}
+}
+
+// Two members have a DNS server at the same address.
+func TestDNSSameServer(t *testing.T) {
+	m := &Merger{hostDNS: []netip.Addr{ip("10.0.0.53")}}
+	for i, domain := range []string{"a.example", "b.example"} {
+		m.members = append(m.members, &Member{merger: m, config: Config{Priority: i, DNS: m.hostDNS, MatchDomains: []string{domain},
+			AllowedIPs: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/24")}}})
+	}
+	m.update()
+	for i, name := range []string{"www.a.example", "www.b.example"} {
+		buf := make([]byte, 2048)
+		pkt := buf[:putUDP(buf, netip.MustParseAddrPort("10.9.0.1:6000"), netip.MustParseAddrPort("10.0.0.53:53"), 1, query(1, name))]
+		if got := m.redirectQuery(pkt); got != m.members[i] {
+			t.Errorf("%s went to the wrong member", name)
+		}
+	}
+}

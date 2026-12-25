@@ -110,11 +110,10 @@ public class WireGuardAdapter {
     private var claimedTunnelInterfaceName: String?
 
     #if os(iOS)
-    /// The tunnels that share the interface with this one and can carry its
-    /// packets, with their handles while they run.
-    private var outerTunnels = [(settingsGenerator: PacketTunnelSettingsGenerator, handle: Int32?)]()
+    /// The other tunnels on the same interface, with their handles while they run.
+    private var companions = [(settingsGenerator: PacketTunnelSettingsGenerator, handle: Int32?)]()
 
-    /// The handle of the shared interface, if `outerTunnels` is not empty.
+    /// The handle of the shared interface, if `companions` is not empty.
     private var mergerHandle: Int32?
 
     private var reportTimer: DispatchSourceTimer?
@@ -372,11 +371,11 @@ public class WireGuardAdapter {
 
     #if os(iOS)
     /// Returns the runtime configurations of the tunnels given to `start` as
-    /// `outerTunnelConfigurations`, in the same order; nil for one that does
+    /// `companionConfigurations`, in the same order; nil for one that does
     /// not run at the moment.
-    public func getOuterRuntimeConfigurations(completionHandler: @escaping ([String?]) -> Void) {
+    public func getCompanionRuntimeConfigurations(completionHandler: @escaping ([String?]) -> Void) {
         workQueue.async {
-            completionHandler(self.outerTunnels.map { tunnel in
+            completionHandler(self.companions.map { tunnel in
                 guard let handle = tunnel.handle, let settings = wgGetConfig(handle) else { return nil }
                 defer { free(settings) }
                 return String(cString: settings)
@@ -388,10 +387,11 @@ public class WireGuardAdapter {
     /// Start the tunnel tunnel.
     /// - Parameters:
     ///   - tunnelConfiguration: tunnel configuration.
-    ///   - outerTunnelConfigurations: tunnels to start with it on the same
-    ///     interface, which can carry its packets. Only on iOS.
+    ///   - companionConfigurations: tunnels to start with it on the same
+    ///     interface. Of equal allowed IPs, those of the first tunnel count, and
+    ///     this one comes before them. Only on iOS.
     ///   - completionHandler: completion handler.
-    public func start(tunnelConfiguration: TunnelConfiguration, outerTunnelConfigurations: [TunnelConfiguration] = [], completionHandler: @escaping (WireGuardAdapterError?) -> Void) {
+    public func start(tunnelConfiguration: TunnelConfiguration, companionConfigurations: [TunnelConfiguration] = [], completionHandler: @escaping (WireGuardAdapterError?) -> Void) {
         setStopRequested(false)
         workQueue.async {
             guard case .stopped = self.state else {
@@ -408,8 +408,11 @@ public class WireGuardAdapter {
             do {
                 let settingsGenerator = try self.makeSettingsGenerator(with: tunnelConfiguration)
                 #if os(iOS)
-                settingsGenerator.outerTunnels = outerTunnelConfigurations
-                self.outerTunnels = try outerTunnelConfigurations.map { (try self.makeSettingsGenerator(with: $0), nil) }
+                self.companions = try companionConfigurations.map { (try self.makeSettingsGenerator(with: $0), nil) }
+                let all = [tunnelConfiguration] + companionConfigurations
+                for (index, generator) in ([settingsGenerator] + self.companions.map { $0.settingsGenerator }).enumerated() {
+                    generator.companions = all.enumerated().filter { $0.offset != index }.map { $0.element }
+                }
                 #endif
                 try self.checkStopNotRequested()
                 try self.setNetworkSettings(self.networkSettings(from: settingsGenerator))
@@ -654,7 +657,7 @@ public class WireGuardAdapter {
         }
 
         #if os(iOS)
-        let handle = outerTunnels.isEmpty ? wgTurnOn(wgConfig, tunnelFileDescriptor)
+        let handle = companions.isEmpty ? wgTurnOn(wgConfig, tunnelFileDescriptor)
             : turnOnMerged(wgConfig: wgConfig, tunnelConfiguration: tunnelConfiguration, tunnelFileDescriptor: tunnelFileDescriptor)
         #else
         let handle = wgTurnOn(wgConfig, tunnelFileDescriptor)
@@ -671,8 +674,8 @@ public class WireGuardAdapter {
 
     private func networkSettings(from settingsGenerator: PacketTunnelSettingsGenerator) -> NEPacketTunnelNetworkSettings {
         #if os(iOS)
-        if !outerTunnels.isEmpty {
-            let shared = settingsGenerator.tunnelConfiguration.sharingInterface(with: outerTunnels.map { $0.settingsGenerator.tunnelConfiguration })
+        if !companions.isEmpty {
+            let shared = TunnelConfiguration.sharingInterface(configurationsOnInterface(first: settingsGenerator.tunnelConfiguration))
             return PacketTunnelSettingsGenerator(tunnelConfiguration: shared, resolvedEndpoints: []).generateNetworkSettings()
         }
         #endif
@@ -683,23 +686,27 @@ public class WireGuardAdapter {
     private func turnOff(_ handle: Int32) {
         wgTurnOff(handle)
         #if os(iOS)
-        turnOffOuterTunnels()
+        turnOffCompanions()
         #endif
     }
 
     #if os(iOS)
-    private func turnOffOuterTunnels() {
+    private func turnOffCompanions() {
         reportTimer?.cancel()
         reportTimer = nil
-        for index in outerTunnels.indices {
-            if let handle = outerTunnels[index].handle { wgTurnOff(handle) }
-            outerTunnels[index].handle = nil
+        for index in companions.indices {
+            if let handle = companions[index].handle { wgTurnOff(handle) }
+            companions[index].handle = nil
         }
         if let mergerHandle = mergerHandle { wgMergeClose(mergerHandle) }
         mergerHandle = nil
     }
 
-    /// Start the outer tunnels and this one on a shared interface.
+    private func configurationsOnInterface(first: TunnelConfiguration) -> [TunnelConfiguration] {
+        return [first] + companions.map { $0.settingsGenerator.tunnelConfiguration }
+    }
+
+    /// Start this tunnel and its companions on a shared interface.
     /// - Returns: the handle of this tunnel, or a negative number on failure.
     private func turnOnMerged(wgConfig: String, tunnelConfiguration: TunnelConfiguration, tunnelFileDescriptor: Int32) -> Int32 {
         func addresses(of configuration: TunnelConfiguration) -> String {
@@ -708,34 +715,34 @@ public class WireGuardAdapter {
         func dns(of configuration: TunnelConfiguration) -> String {
             return configuration.interface.dns.map { $0.stringRepresentation }.joined(separator: ",")
         }
-        func add(_ configuration: TunnelConfiguration, called name: String, wgConfig: String, to merger: Int32) -> Int32 {
-            return wgMergeAdd(merger, name, addresses(of: configuration), dns(of: configuration),
-                              configuration.interface.dnsMatchDomains.joined(separator: ","), wgConfig)
-        }
-        let shared = tunnelConfiguration.sharingInterface(with: outerTunnels.map { $0.settingsGenerator.tunnelConfiguration })
+        let all = configurationsOnInterface(first: tunnelConfiguration)
+        let shared = TunnelConfiguration.sharingInterface(all)
         let merger = wgMergeOpen(tunnelFileDescriptor, addresses(of: shared), dns(of: shared))
         guard merger >= 0 else { return merger }
         mergerHandle = merger
-        for index in outerTunnels.indices {
-            let settingsGenerator = outerTunnels[index].settingsGenerator
-            let (outerConfig, resolutionResults) = settingsGenerator.uapiConfiguration()
-            logEndpointResolutionResults(resolutionResults)
-            let handle = add(settingsGenerator.tunnelConfiguration, called: "outer \(index + 1)", wgConfig: outerConfig, to: merger)
+
+        var handles = [Int: Int32]() // by the index in `all`
+        for index in TunnelConfiguration.startOrder(of: all) {
+            var settings = wgConfig
+            if index > 0 {
+                let (companionConfig, resolutionResults) = companions[index - 1].settingsGenerator.uapiConfiguration()
+                logEndpointResolutionResults(resolutionResults)
+                settings = companionConfig
+            }
+            let handle = wgMergeAdd(merger, "tunnel \(index + 1)", addresses(of: all[index]), dns(of: all[index]),
+                                    all[index].interface.dnsMatchDomains.joined(separator: ","), settings, Int32(index))
             guard handle >= 0 else {
-                turnOffOuterTunnels()
+                if let ownHandle = handles[0] { wgTurnOff(ownHandle) }
+                turnOffCompanions()
                 return handle
             }
-            outerTunnels[index].handle = handle
+            handles[index] = handle
+            if index > 0 { companions[index - 1].handle = handle }
             wgDisableSomeRoamingForBrokenMobileSemantics(handle)
         }
-        let handle = add(tunnelConfiguration, called: "inner", wgConfig: wgConfig, to: merger)
-        guard handle >= 0 else {
-            turnOffOuterTunnels()
-            return handle
-        }
-        logHandler(.notice, "Merged tunnels: \(outerTunnels.count + 1) on one interface, MTU \(shared.interface.mtu ?? 0)")
-        startReporting(handles: [("inner", handle)] + outerTunnels.enumerated().compactMap { index, tunnel in tunnel.handle.map { ("outer \(index + 1)", $0) } })
-        return handle
+        logHandler(.notice, "Merged tunnels: \(all.count) on one interface, MTU \(shared.interface.mtu ?? 0)")
+        startReporting(handles: handles.sorted { $0.key < $1.key }.map { ("tunnel \($0.key + 1)", $0.value) })
+        return handles[0] ?? -1
     }
 
     /// Log the memory, the handshakes and the dropped packets, at first and every 10 minutes.
@@ -875,7 +882,7 @@ public class WireGuardAdapter {
                 wgSetConfig(handle, wgConfig)
                 wgDisableSomeRoamingForBrokenMobileSemantics(handle)
                 wgBumpSockets(handle)
-                for case (let settingsGenerator, let handle?) in self.outerTunnels {
+                for case (let settingsGenerator, let handle?) in self.companions {
                     let (wgConfig, resolutionResults) = settingsGenerator.endpointUapiConfiguration()
                     self.logEndpointResolutionResults(resolutionResults)
                     wgSetConfig(handle, wgConfig)

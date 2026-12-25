@@ -20,7 +20,7 @@ extern void wgBumpSockets(int handle);
 extern void wgDisableSomeRoamingForBrokenMobileSemantics(int handle);
 extern const char *wgVersion();
 extern int wgMergeOpen(int32_t tun_fd, const char *addresses, const char *dns);
-extern int wgMergeAdd(int merger, const char *name, const char *addresses, const char *dns, const char *match_domains, const char *settings);
+extern int wgMergeAdd(int merger, const char *name, const char *addresses, const char *dns, const char *match_domains, const char *settings, int32_t priority);
 extern void wgMergeClose(int merger);
 extern char *wgMergeStats(int merger);
 

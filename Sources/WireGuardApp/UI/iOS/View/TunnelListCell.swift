@@ -13,11 +13,7 @@ class TunnelListCell: UITableViewCell {
             }
             // Bind to the tunnel's status
             update(from: tunnel, animated: false)
-            statusObservationToken = tunnel?.observe(\.status) { [weak self] tunnel, _ in
-                self?.update(from: tunnel, animated: true)
-            }
-            // Bind to the tunnel in whose background it runs
-            innerTunnelObservationToken = tunnel?.observe(\.innerTunnel) { [weak self] tunnel, _ in
+            statusObservationToken = tunnel?.observe(\.displayedStatus) { [weak self] tunnel, _ in
                 self?.update(from: tunnel, animated: true)
             }
             // Bind to tunnel's on-demand settings
@@ -60,7 +56,6 @@ class TunnelListCell: UITableViewCell {
 
     private var nameObservationToken: NSKeyValueObservation?
     private var statusObservationToken: NSKeyValueObservation?
-    private var innerTunnelObservationToken: NSKeyValueObservation?
     private var isOnDemandEnabledObservationToken: NSKeyValueObservation?
     private var hasOnDemandRulesObservationToken: NSKeyValueObservation?
 
@@ -128,7 +123,7 @@ class TunnelListCell: UITableViewCell {
             reset(animated: animated)
             return
         }
-        let status = tunnel.status
+        let status = tunnel.displayedStatus
         let isOnDemandEngaged = tunnel.isActivateOnDemandEnabled
 
         let shouldSwitchBeOn = ((status != .deactivating && status != .inactive) || isOnDemandEngaged)
@@ -156,10 +151,8 @@ class TunnelListCell: UITableViewCell {
             statusSwitch.isUserInteractionEnabled = (status == .inactive || status == .active)
         }
 
-        if status == .inactive, let innerTunnel = tunnel.innerTunnel {
-            statusSwitch.setOn(true, animated: true)
-            statusSwitch.onTintColor = UIColor.systemGreen
-            onDemandLabel.text = tr(format: "tunnelListCaptionUsedBy (%@)", innerTunnel.name)
+        if status == .active, let tunnelName = tunnel.neededByTunnelName {
+            onDemandLabel.text = tr(format: "tunnelListCaptionUsedBy (%@)", tunnelName)
         }
     }
 

@@ -142,7 +142,7 @@ func (m *Merger) redirectQuery(pkt []byte) *Member {
 	var servers []netip.Addr
 	for _, server := range best.config.DNS {
 		if server = server.Unmap(); server == to.Addr() {
-			return nil // it is the right one
+			return best // iOS asked the right one
 		} else if server.Is4() == to.Addr().Is4() {
 			servers = append(servers, server)
 		}

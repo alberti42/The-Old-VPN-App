@@ -25,7 +25,6 @@ class SwitchCell: UITableViewCell {
     var statusObservationToken: AnyObject?
     var isOnDemandEnabledObservationToken: AnyObject?
     var hasOnDemandRulesObservationToken: AnyObject?
-    var innerTunnelObservationToken: AnyObject?
 
     let switchView = UISwitch()
 
@@ -53,6 +52,5 @@ class SwitchCell: UITableViewCell {
         statusObservationToken = nil
         isOnDemandEnabledObservationToken = nil
         hasOnDemandRulesObservationToken = nil
-        innerTunnelObservationToken = nil
     }
 }

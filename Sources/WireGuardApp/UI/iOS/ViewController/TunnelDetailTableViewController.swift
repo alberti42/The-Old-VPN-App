@@ -40,7 +40,6 @@ class TunnelDetailTableViewController: UITableViewController {
     private var peerFieldIsVisible = [[Bool]]()
 
     private var statusObservationToken: AnyObject?
-    private var innerTunnelObservationToken: AnyObject?
     private var onDemandObservationToken: AnyObject?
     private var reloadRuntimeConfigurationTimer: Timer?
 
@@ -54,20 +53,11 @@ class TunnelDetailTableViewController: UITableViewController {
         super.init(style: .grouped)
         loadSections()
         loadVisibleFields()
-        statusObservationToken = tunnel.observe(\.status) { [weak self] _, _ in
+        statusObservationToken = tunnel.observe(\.displayedStatus) { [weak self] _, _ in
             guard let self = self else { return }
-            if tunnel.status == .active {
+            if tunnel.displayedStatus == .active {
                 self.startUpdatingRuntimeConfiguration()
-            } else if tunnel.status == .inactive {
-                self.reloadRuntimeConfiguration()
-                self.stopUpdatingRuntimeConfiguration()
-            }
-        }
-        innerTunnelObservationToken = tunnel.observe(\.innerTunnel) { [weak self] tunnel, _ in
-            guard let self = self else { return }
-            if tunnel.isRunning {
-                self.startUpdatingRuntimeConfiguration()
-            } else {
+            } else if tunnel.displayedStatus == .inactive {
                 self.reloadRuntimeConfiguration()
                 self.stopUpdatingRuntimeConfiguration()
             }
@@ -118,7 +108,7 @@ class TunnelDetailTableViewController: UITableViewController {
     }
 
     override func viewWillAppear(_ animated: Bool) {
-        if tunnel.isRunning {
+        if tunnel.displayedStatus == .active {
             self.startUpdatingRuntimeConfiguration()
         }
     }
@@ -345,7 +335,7 @@ extension TunnelDetailTableViewController {
         func update(cell: SwitchCell?, with tunnel: TunnelContainer) {
             guard let cell = cell else { return }
 
-            let status = tunnel.status
+            let status = tunnel.displayedStatus
             let isOnDemandEngaged = tunnel.isActivateOnDemandEnabled
 
             let isSwitchOn = (status == .activating || status == .active || isOnDemandEngaged)
@@ -388,20 +378,15 @@ extension TunnelDetailTableViewController {
                 text = tr("tunnelStatusOnDemandDisabled")
             }
 
-            if status == .inactive, let innerTunnel = tunnel.innerTunnel {
-                text = tr(format: "tunnelStatusUsedBy (%@)", innerTunnel.name)
-                cell.switchView.setOn(true, animated: true)
-                cell.switchView.onTintColor = UIColor.systemGreen
+            if status == .active, let tunnelName = tunnel.neededByTunnelName {
+                text = tr(format: "tunnelStatusUsedBy (%@)", tunnelName)
             }
 
             cell.textLabel?.text = text
         }
 
         update(cell: cell, with: tunnel)
-        cell.statusObservationToken = tunnel.observe(\.status) { [weak cell] tunnel, _ in
-            update(cell: cell, with: tunnel)
-        }
-        cell.innerTunnelObservationToken = tunnel.observe(\.innerTunnel) { [weak cell] tunnel, _ in
+        cell.statusObservationToken = tunnel.observe(\.displayedStatus) { [weak cell] tunnel, _ in
             update(cell: cell, with: tunnel)
         }
         cell.isOnDemandEnabledObservationToken = tunnel.observe(\.isActivateOnDemandEnabled) { [weak cell] tunnel, _ in

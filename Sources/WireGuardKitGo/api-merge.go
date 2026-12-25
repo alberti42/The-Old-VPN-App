@@ -78,16 +78,18 @@ func wgMergeOpen(tunFd int32, addresses, dns *C.char) int32 {
 }
 
 // wgMergeAdd starts a tunnel on the shared device. The other functions accept
-// the handle that it returns, like one from wgTurnOn.
+// the handle that it returns, like one from wgTurnOn. Of two tunnels with the
+// same allowed IPs, the one with the lower priority number gets the packets.
 //
 //export wgMergeAdd
-func wgMergeAdd(handle int32, name, addresses, dns, matchDomains, settings *C.char) int32 {
+func wgMergeAdd(handle int32, name, addresses, dns, matchDomains, settings *C.char, priority int32) int32 {
 	merger, ok := mergerHandles[handle]
 	if !ok {
 		return -1
 	}
 	config := merge.Config{Name: C.GoString(name), Addresses: parseAddrs(C.GoString(addresses)),
-		DNS: parseAddrs(C.GoString(dns)), MatchDomains: strings.Split(C.GoString(matchDomains), ",")}
+		DNS: parseAddrs(C.GoString(dns)), MatchDomains: strings.Split(C.GoString(matchDomains), ","),
+		Priority: int(priority)}
 	prefix := "[" + config.Name + "] "
 	logger := &device.Logger{
 		Verbosef: func(format string, args ...interface{}) { CLogger(0).Printf(prefix+format, args...) },

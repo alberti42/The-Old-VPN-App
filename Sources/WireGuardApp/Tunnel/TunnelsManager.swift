@@ -26,6 +26,15 @@ class TunnelsManager {
     private var statusObservationToken: NotificationToken?
     #if os(iOS)
     private var waiteeObservationToken: NSKeyValueObservation?
+
+    /// The names of the tunnels that the user switched on, in this order. iOS
+    /// runs the first one as its VPN, and the extension runs the others with it.
+    private var switchedOnTunnelNames = UserDefaults.standard.stringArray(forKey: "SwitchedOnTunnels") ?? [] {
+        didSet { UserDefaults.standard.set(switchedOnTunnelNames, forKey: "SwitchedOnTunnels") }
+    }
+
+    /// Whether the set of running tunnels changed while the VPN was connecting.
+    private var needsRestartWhenConnected = false
     #endif
     private var configurationsObservationToken: NotificationToken?
 
@@ -34,8 +43,8 @@ class TunnelsManager {
         startObservingTunnelStatuses()
         startObservingTunnelConfigurations()
         #if os(iOS)
-        saveOuterTunnels()
-        refreshInnerTunnels()
+        saveCompanions()
+        refreshCompanions()
         #endif
     }
 
@@ -125,8 +134,8 @@ class TunnelsManager {
                 }
             }
             #if os(iOS)
-            self.saveOuterTunnels()
-            self.refreshInnerTunnels()
+            self.saveCompanions()
+            self.refreshCompanions()
             #endif
         }
     }
@@ -166,7 +175,7 @@ class TunnelsManager {
             // This is an ugly hack to reactivate the tunnel that has been deactivated like that.
             if let activeTunnel = activeTunnel {
                 if activeTunnel.status == .inactive || activeTunnel.status == .deactivating {
-                    self.startActivation(of: activeTunnel)
+                    self.activate(activeTunnel)
                 }
                 if activeTunnel.status == .active || activeTunnel.status == .activating {
                     activeTunnel.status = .restarting
@@ -261,10 +270,10 @@ class TunnelsManager {
             isTunnelConfigurationChanged = true
         }
         #if os(iOS)
-        // Enabling a tunnel disables the others in iOS, and with that the tunnel
-        // in whose background this one runs.
-        let innerTunnel = tunnel.innerTunnel
-        if innerTunnel == nil {
+        // Enabling a tunnel disables the others in iOS, and with that the VPN
+        // in which this one runs.
+        let hostTunnel = tunnel.companionStatus != .inactive ? self.vpnTunnel : nil
+        if hostTunnel == nil {
             tunnelProviderManager.isEnabled = true
         }
         #else
@@ -292,6 +301,7 @@ class TunnelsManager {
                 self.tunnelsListDelegate?.tunnelMoved(from: oldIndex, to: newIndex)
                 #if os(iOS)
                 RecentTunnelsTracker.handleTunnelRenamed(oldName: oldName, newName: tunnelName)
+                self.switchedOnTunnelNames = self.switchedOnTunnelNames.map { $0 == oldName ? tunnelName : $0 }
                 #endif
             }
             self.tunnelsListDelegate?.tunnelModified(at: self.tunnels.firstIndex(of: tunnel)!)
@@ -303,10 +313,7 @@ class TunnelsManager {
                     (tunnel.tunnelProvider.connection as? NETunnelProviderSession)?.stopTunnel()
                 }
                 #if os(iOS)
-                if let innerTunnel = innerTunnel, innerTunnel.status == .active || innerTunnel.status == .reasserting {
-                    innerTunnel.status = .restarting
-                    (innerTunnel.tunnelProvider.connection as? NETunnelProviderSession)?.stopTunnel()
-                }
+                if let hostTunnel = hostTunnel { self.restart(hostTunnel) }
                 #endif
             }
 
@@ -348,6 +355,12 @@ class TunnelsManager {
             if let self = self, let index = self.tunnels.firstIndex(of: tunnel) {
                 self.tunnels.remove(at: index)
                 self.tunnelsListDelegate?.tunnelRemoved(at: index, tunnel: tunnel)
+                #if os(iOS)
+                self.switchedOnTunnelNames.removeAll { $0 == tunnel.name }
+                if tunnel.companionStatus != .inactive, let vpnTunnel = self.vpnTunnel {
+                    self.restart(vpnTunnel)
+                }
+                #endif
             }
             completionHandler(nil)
 
@@ -468,47 +481,166 @@ class TunnelsManager {
     }
 
     #if os(iOS)
-    /// Finds for each tunnel those through which its server is reached, and
-    /// saves them for the extension.
-    private func saveOuterTunnels() {
-        let configured = tunnels.compactMap { tunnel -> (reference: Data, configuration: TunnelConfiguration)? in
-            guard let reference = tunnel.passwordReference, let configuration = tunnel.tunnelConfiguration else { return nil }
-            return (reference, configuration)
-        }
-        var references = [Data: [Data]]()
-        for (index, tunnel) in configured.enumerated() {
-            var candidates = configured
-            candidates.remove(at: index)
-            var inner = tunnel.configuration
-            while let outerIndex = inner.indexOfOuterTunnel(among: candidates.map { $0.configuration }) {
-                let outer = candidates.remove(at: outerIndex)
-                references[tunnel.reference, default: []].append(outer.reference)
-                inner = outer.configuration
-            }
-        }
-        OuterTunnels.save(references)
+    private typealias Configured = (tunnel: TunnelContainer, configuration: TunnelConfiguration)
+
+    private func configuredTunnels() -> [Configured] {
+        return tunnels.compactMap { tunnel in tunnel.tunnelConfiguration.map { (tunnel, $0) } }
     }
 
-    /// Asks the extension which tunnels it runs in the background of the active
-    /// one, and marks them.
-    private func refreshInnerTunnels() {
-        guard let activeTunnel = tunnels.first(where: { $0.status == .active }) else {
-            tunnels.forEach { $0.innerTunnel = nil }
-            return
+    /// The tunnel that iOS runs as its VPN, unless it is being switched off.
+    private var vpnTunnel: TunnelContainer? {
+        return tunnels.first { [.activating, .active, .reasserting, .restarting].contains($0.status) }
+    }
+
+    /// Finds the tunnels through which the server of `tunnel` is reached: the
+    /// one that carries it, the one that carries that one, and so on.
+    private func carriers(of tunnel: TunnelContainer, in configured: [Configured]) -> [TunnelContainer] {
+        var carriers = [TunnelContainer]()
+        var candidates = configured.filter { $0.tunnel !== tunnel }
+        var carried = configured.first { $0.tunnel === tunnel }?.configuration
+        while let index = carried?.indexOfOuterTunnel(among: candidates.map { $0.configuration }) {
+            let carrier = candidates.remove(at: index)
+            carriers.append(carrier.tunnel)
+            carried = carrier.configuration
         }
-        activeTunnel.getOuterTunnelStates { [weak self] states in
-            DispatchQueue.main.async {
-                guard let self = self, activeTunnel.status == .active else { return }
-                let references = states.map { $0.passwordReference }
-                for tunnel in self.tunnels {
-                    tunnel.innerTunnel = tunnel.passwordReference.map { references.contains($0) } == true ? activeTunnel : nil
-                }
+        return carriers
+    }
+
+    /// The tunnels that the user switched on, if `vpnTunnel` is the VPN.
+    private func switchedOnTunnels(with vpnTunnel: TunnelContainer) -> [TunnelContainer] {
+        guard switchedOnTunnelNames.first == vpnTunnel.name else { return [vpnTunnel] }
+        return switchedOnTunnelNames.compactMap { tunnel(named: $0) }
+    }
+
+    /// The tunnels that run together with `vpnTunnel`. `neededBy` is the tunnel
+    /// that needs one which the user did not switch on.
+    private func companions(of vpnTunnel: TunnelContainer, in configured: [Configured]) -> [(tunnel: TunnelContainer, neededBy: TunnelContainer?)] {
+        let switchedOn = switchedOnTunnels(with: vpnTunnel)
+        var companions = switchedOn.dropFirst().map { (tunnel: $0, neededBy: TunnelContainer?.none) }
+        for tunnel in switchedOn {
+            for carrier in carriers(of: tunnel, in: configured) where carrier !== vpnTunnel && !companions.contains(where: { $0.tunnel === carrier }) {
+                companions.append((carrier, tunnel))
             }
         }
+        return companions
+    }
+
+    /// Saves the companions of each tunnel for the extension.
+    private func saveCompanions() {
+        let configured = configuredTunnels()
+        var references = [Data: [Data]]()
+        for (tunnel, _) in configured {
+            let companions = self.companions(of: tunnel, in: configured).compactMap { $0.tunnel.passwordReference }
+            if let reference = tunnel.passwordReference, !companions.isEmpty {
+                references[reference] = companions
+            }
+        }
+        CompanionTunnels.save(references)
+    }
+
+    /// Shows which tunnels run together with the VPN. When it is connected, the
+    /// extension says which ones do.
+    private func refreshCompanions() {
+        func show(_ status: TunnelStatus, for companions: [(tunnel: TunnelContainer, neededBy: TunnelContainer?)], of vpnTunnel: TunnelContainer?) {
+            for tunnel in tunnels {
+                let companion = companions.first { $0.tunnel === tunnel }
+                tunnel.neededByTunnelName = companion?.neededBy?.name
+                tunnel.vpnTunnel = companion != nil ? vpnTunnel : nil
+                tunnel.companionStatus = companion != nil ? status : .inactive
+            }
+        }
+        guard let vpnTunnel = self.vpnTunnel ?? waitingTunnel() else {
+            show(.inactive, for: [], of: nil)
+            return
+        }
+        let companions = self.companions(of: vpnTunnel, in: configuredTunnels())
+        guard vpnTunnel.status == .active else {
+            show(.activating, for: companions, of: vpnTunnel)
+            return
+        }
+        vpnTunnel.getCompanionStates { [weak self] states in
+            DispatchQueue.main.async {
+                guard let self = self, vpnTunnel.status == .active else { return }
+                let references = states.map { $0.passwordReference }
+                let running = self.tunnels.filter { tunnel in tunnel.passwordReference.map { references.contains($0) } == true }
+                show(.active, for: running.map { tunnel in (tunnel, companions.first { $0.tunnel === tunnel }?.neededBy) }, of: vpnTunnel)
+            }
+        }
+    }
+
+    /// Restarts the VPN, so that the extension runs the tunnels that are now
+    /// switched on, with their present configurations.
+    private func restart(_ vpnTunnel: TunnelContainer) {
+        saveCompanions()
+        switch vpnTunnel.status {
+        case .active, .reasserting:
+            vpnTunnel.status = .restarting
+            (vpnTunnel.tunnelProvider.connection as? NETunnelProviderSession)?.stopTunnel()
+        case .activating:
+            needsRestartWhenConnected = true
+        default:
+            break // .restarting: the start that follows uses what was saved
+        }
+        refreshCompanions()
+    }
+
+    func startActivation(of tunnel: TunnelContainer) {
+        guard tunnels.contains(tunnel) else { return } // Ensure it's not deleted
+        guard tunnel.status == .inactive, let vpnTunnel = self.vpnTunnel else {
+            if tunnel.status == .inactive { switchedOnTunnelNames = [tunnel.name] }
+            activate(tunnel)
+            return
+        }
+        // Another tunnel is the VPN: run this one with it.
+        let switchedOn = switchedOnTunnels(with: vpnTunnel)
+        guard !switchedOn.contains(tunnel) else { return }
+        wg_log(.info, message: "Tunnel '\(tunnel.name)' joins '\(vpnTunnel.name)'")
+        switchedOnTunnelNames = switchedOn.map { $0.name } + [tunnel.name]
+        RecentTunnelsTracker.handleTunnelActivated(tunnelName: tunnel.name)
+        if tunnel.companionStatus == .inactive {
+            restart(vpnTunnel)
+        } else { // It already runs, because another one needs it.
+            saveCompanions()
+            refreshCompanions()
+        }
+    }
+
+    func startDeactivation(of tunnel: TunnelContainer) {
+        guard let vpnTunnel = self.vpnTunnel, tunnel === vpnTunnel || tunnel.companionStatus != .inactive else {
+            deactivate(tunnel)
+            return
+        }
+        // A tunnel whose server is reached through this one cannot work without it.
+        let configured = configuredTunnels()
+        let switchedOn = switchedOnTunnels(with: vpnTunnel)
+        let remaining = switchedOn.filter { $0 !== tunnel && !carriers(of: $0, in: configured).contains(tunnel) }
+        switchedOnTunnelNames = remaining.map { $0.name }
+        if remaining.contains(vpnTunnel) {
+            if remaining.count < switchedOn.count { restart(vpnTunnel) }
+            return
+        }
+        needsRestartWhenConnected = false
+        saveCompanions()
+        if let nextTunnel = remaining.first {
+            // iOS runs another tunnel as its VPN from now on.
+            nextTunnel.status = .waiting
+            activateWaitingTunnelOnDeactivation(of: vpnTunnel)
+        }
+        setOnDemandEnabled(false, on: vpnTunnel) { [weak self] error in
+            if error == nil { self?.deactivate(vpnTunnel) }
+        }
+    }
+    #else
+    func startActivation(of tunnel: TunnelContainer) {
+        activate(tunnel)
+    }
+
+    func startDeactivation(of tunnel: TunnelContainer) {
+        deactivate(tunnel)
     }
     #endif
 
-    func startActivation(of tunnel: TunnelContainer) {
+    private func activate(_ tunnel: TunnelContainer) {
         guard tunnels.contains(tunnel) else { return } // Ensure it's not deleted
         guard tunnel.status == .inactive else {
             activationDelegate?.tunnelActivationAttemptFailed(tunnel: tunnel, error: .tunnelIsNotInactive)
@@ -536,10 +668,10 @@ class TunnelsManager {
                             wg_log(.error, message: "Unable to activate tunnel '\(tunnel.name)' because on-demand could not be disabled on active tunnel '\(tunnel.name)'")
                             return
                         }
-                        self?.startDeactivation(of: tunnelInOperation)
+                        self?.deactivate(tunnelInOperation)
                     }
                 } else {
-                    startDeactivation(of: tunnelInOperation)
+                    deactivate(tunnelInOperation)
                 }
             }
             return
@@ -550,7 +682,7 @@ class TunnelsManager {
         tunnel.status = .active
         #else
         #if os(iOS)
-        saveOuterTunnels()
+        saveCompanions()
         #endif
         tunnel.startActivation(activationDelegate: activationDelegate)
         #endif
@@ -560,16 +692,7 @@ class TunnelsManager {
         #endif
     }
 
-    func startDeactivation(of tunnel: TunnelContainer) {
-        #if os(iOS)
-        if tunnel.status == .inactive, let innerTunnel = tunnel.innerTunnel {
-            // The tunnel that needs this one cannot work without it.
-            setOnDemandEnabled(false, on: innerTunnel) { [weak self] error in
-                if error == nil { self?.startDeactivation(of: innerTunnel) }
-            }
-            return
-        }
-        #endif
+    private func deactivate(_ tunnel: TunnelContainer) {
         tunnel.isAttemptingActivation = false
         guard tunnel.status != .inactive && tunnel.status != .deactivating else { return }
         if tunnel.status == .restarting {
@@ -587,7 +710,7 @@ class TunnelsManager {
     func refreshStatuses() {
         tunnels.forEach { $0.refreshStatus() }
         #if os(iOS)
-        refreshInnerTunnels()
+        refreshCompanions()
         #endif
     }
 
@@ -597,7 +720,7 @@ class TunnelsManager {
             guard let self = self else { return }
             if tunnel.status == .inactive {
                 if let waitingTunnel = self.tunnels.first(where: { $0.status == .waiting }) {
-                    self.saveOuterTunnels()
+                    self.saveCompanions()
                     waitingTunnel.startActivation(activationDelegate: self.activationDelegate)
                 }
                 self.waiteeObservationToken = nil
@@ -629,6 +752,17 @@ class TunnelsManager {
                 }
             }
 
+            #if os(iOS)
+            if self.needsRestartWhenConnected && (session.status == .connected || session.status == .disconnected) {
+                self.needsRestartWhenConnected = false
+                if session.status == .connected {
+                    tunnel.refreshStatus()
+                    self.restart(tunnel)
+                    return
+                }
+            }
+            #endif
+
             if session.status == .disconnected {
                 tunnel.onDeactivated?()
                 tunnel.onDeactivated = nil
@@ -636,18 +770,18 @@ class TunnelsManager {
 
             if tunnel.status == .restarting && session.status == .disconnected {
                 #if os(iOS)
-                self.saveOuterTunnels()
+                self.saveCompanions()
                 #endif
                 tunnel.startActivation(activationDelegate: self.activationDelegate)
                 #if os(iOS)
-                self.refreshInnerTunnels()
+                self.refreshCompanions()
                 #endif
                 return
             }
 
             tunnel.refreshStatus()
             #if os(iOS)
-            self.refreshInnerTunnels()
+            self.refreshCompanions()
             #endif
         }
     }
@@ -747,19 +881,35 @@ class TunnelContainer: NSObject {
     }
 
     #if os(iOS)
-    /// The active tunnel in whose background the extension runs this one, if
-    /// any. The status of this one is then `.inactive`, as iOS reports it.
-    @objc dynamic fileprivate(set) weak var innerTunnel: TunnelContainer?
+    /// The state of the tunnel while it runs together with the VPN of another
+    /// one: `.activating` or `.active`. `status` is then `.inactive`, as iOS
+    /// reports it.
+    @objc dynamic fileprivate(set) var companionStatus: TunnelStatus = .inactive
+
+    /// The tunnel that iOS runs as its VPN, if this one runs together with it.
+    fileprivate weak var vpnTunnel: TunnelContainer?
+
+    /// The tunnel for which this one runs, if the user did not switch it on.
+    fileprivate(set) var neededByTunnelName: String?
+
+    /// The status to show to the user.
+    @objc dynamic var displayedStatus: TunnelStatus {
+        return status == .inactive ? companionStatus : status
+    }
+
+    @objc class func keyPathsForValuesAffectingDisplayedStatus() -> Set<String> {
+        return ["status", "companionStatus"]
+    }
 
     fileprivate var passwordReference: Data? {
         return (tunnelProvider.protocolConfiguration as? NETunnelProviderProtocol)?.passwordReference
     }
 
-    fileprivate func getOuterTunnelStates(completionHandler: @escaping ([OuterTunnels.State]) -> Void) {
+    fileprivate func getCompanionStates(completionHandler: @escaping ([CompanionTunnels.State]) -> Void) {
         do {
             guard let session = tunnelProvider.connection as? NETunnelProviderSession else { return completionHandler([]) }
-            try session.sendProviderMessage(OuterTunnels.statesMessage) { data in
-                completionHandler(data.flatMap { try? PropertyListDecoder().decode([OuterTunnels.State].self, from: $0) } ?? [])
+            try session.sendProviderMessage(CompanionTunnels.statesMessage) { data in
+                completionHandler(data.flatMap { try? PropertyListDecoder().decode([CompanionTunnels.State].self, from: $0) } ?? [])
             }
         } catch {
             completionHandler([])
@@ -767,18 +917,10 @@ class TunnelContainer: NSObject {
     }
     #endif
 
-    /// Whether the tunnel runs, by itself or in the background of another one.
-    var isRunning: Bool {
-        #if os(iOS)
-        if innerTunnel != nil { return true }
-        #endif
-        return status == .active
-    }
-
     func getRuntimeTunnelConfiguration(completionHandler: @escaping ((TunnelConfiguration?) -> Void)) {
         #if os(iOS)
-        if status == .inactive, let innerTunnel = innerTunnel {
-            innerTunnel.getOuterTunnelStates { states in
+        if companionStatus == .active, let vpnTunnel = vpnTunnel {
+            vpnTunnel.getCompanionStates { states in
                 guard let base = self.tunnelConfiguration, let settings = states.first(where: { $0.passwordReference == self.passwordReference })?.settings else {
                     completionHandler(self.tunnelConfiguration)
                     return

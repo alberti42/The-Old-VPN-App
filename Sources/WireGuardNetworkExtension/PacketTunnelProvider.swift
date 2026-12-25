@@ -56,8 +56,8 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     #endif
 
     #if os(iOS)
-    /// The keychain references of the tunnels that run in the background.
-    private var outerTunnelReferences = [Data]()
+    /// The keychain references of the tunnels that run together with this one.
+    private var companionReferences = [Data]()
     #endif
 
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
@@ -90,15 +90,15 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
 
         // Start the tunnel
         #if os(iOS)
-        let outerTunnels = (tunnelProviderProtocol.passwordReference.map { OuterTunnels.references(for: $0) } ?? []).compactMap { reference in
+        let companions = (tunnelProviderProtocol.passwordReference.map { CompanionTunnels.references(for: $0) } ?? []).compactMap { reference in
             Keychain.openReference(called: reference).flatMap { try? TunnelConfiguration(fromWgQuickConfig: $0) }.map { (reference: reference, configuration: $0) }
         }
-        outerTunnelReferences = outerTunnels.map { $0.reference }
-        let outerTunnelConfigurations = outerTunnels.map { $0.configuration }
+        companionReferences = companions.map { $0.reference }
+        let companionConfigurations = companions.map { $0.configuration }
         #else
-        let outerTunnelConfigurations = [TunnelConfiguration]()
+        let companionConfigurations = [TunnelConfiguration]()
         #endif
-        adapter.start(tunnelConfiguration: tunnelConfiguration, outerTunnelConfigurations: outerTunnelConfigurations) { adapterError in
+        adapter.start(tunnelConfiguration: tunnelConfiguration, companionConfigurations: companionConfigurations) { adapterError in
             guard let adapterError = adapterError else {
                 let interfaceName = self.adapter.interfaceName ?? "unknown"
 
@@ -232,10 +232,10 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
             return
         }
         #if os(iOS)
-        if messageData == OuterTunnels.statesMessage {
-            let references = outerTunnelReferences
-            adapter.getOuterRuntimeConfigurations { settings in
-                let states = zip(references, settings).map { OuterTunnels.State(passwordReference: $0, settings: $1) }
+        if messageData == CompanionTunnels.statesMessage {
+            let references = companionReferences
+            adapter.getCompanionRuntimeConfigurations { settings in
+                let states = zip(references, settings).map { CompanionTunnels.State(passwordReference: $0, settings: $1) }
                 completionHandler(try? PropertyListEncoder().encode(states))
             }
             return

@@ -16,10 +16,10 @@ class PacketTunnelSettingsGenerator {
     let tunnelConfiguration: TunnelConfiguration
     private(set) var resolvedEndpoints: [Endpoint?]
 
-    /// The tunnels that can carry the packets of this one. An endpoint that one
+    /// The tunnels on the same interface, which can carry the packets of this one. An endpoint that one
     /// of them reaches keeps its address: DNS64 applies only to the network
     /// outside the tunnels.
-    var outerTunnels = [TunnelConfiguration]()
+    var companions = [TunnelConfiguration]()
 
     init(tunnelConfiguration: TunnelConfiguration, resolvedEndpoints: [Endpoint?]) {
         self.tunnelConfiguration = tunnelConfiguration
@@ -251,7 +251,7 @@ class PacketTunnelSettingsGenerator {
     }
 
     private func reresolveUnlessCarried(endpoint: Endpoint) -> EndpointResolutionResult {
-        if outerTunnels.contains(where: { $0.carries(endpoint) }) { return .success((endpoint, endpoint)) }
+        if companions.contains(where: { $0.carries(endpoint) }) { return .success((endpoint, endpoint)) }
         return Self.reresolveEndpoint(endpoint: endpoint)
     }
 

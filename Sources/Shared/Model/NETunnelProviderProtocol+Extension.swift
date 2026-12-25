@@ -124,11 +124,12 @@ extension NETunnelProviderProtocol {
 }
 
 #if os(iOS)
-/// The tunnels that must run together with a tunnel, because its server is
-/// reachable only through them. iOS allows one active VPN at a time, so the
-/// extension runs them in the background of that tunnel.
-enum OuterTunnels {
-    /// The state of a tunnel in the background, which the extension reports.
+/// The tunnels that run together with a tunnel. iOS allows one active VPN at a
+/// time, so the extension runs them behind the interface of that tunnel: those
+/// that the user switched on in addition, and those through which the server of
+/// one of them is reached.
+enum CompanionTunnels {
+    /// The state of a companion, which the extension reports.
     struct State: Codable {
         let passwordReference: Data
         let settings: String? // as returned by wgGetConfig
@@ -137,21 +138,21 @@ enum OuterTunnels {
     /// The message to the extension that asks for the states.
     static let statesMessage = Data([1])
 
-    /// Saves the keychain references of the outer tunnels of each tunnel, by
+    /// Saves the keychain references of the companions of each tunnel, by
     /// its own reference. The extension also reads them when iOS starts it.
     static func save(_ references: [Data: [Data]]) {
-        guard let url = FileManager.outerTunnelsFileURL else { return }
+        guard let url = FileManager.companionTunnelsFileURL else { return }
         let entries = Dictionary(uniqueKeysWithValues: references.map { ($0.key.base64EncodedString(), $0.value) })
         guard entries != load(from: url) else { return }
         do {
             try PropertyListEncoder().encode(entries).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         } catch {
-            wg_log(.error, message: "Unable to save the outer tunnels: \(error.localizedDescription)")
+            wg_log(.error, message: "Unable to save the companion tunnels: \(error.localizedDescription)")
         }
     }
 
     static func references(for passwordReference: Data) -> [Data] {
-        guard let url = FileManager.outerTunnelsFileURL else { return [] }
+        guard let url = FileManager.companionTunnelsFileURL else { return [] }
         return load(from: url)?[passwordReference.base64EncodedString()] ?? []
     }
 
