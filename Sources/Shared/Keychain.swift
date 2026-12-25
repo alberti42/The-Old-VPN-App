@@ -86,7 +86,18 @@ class Keychain {
     }
 
     static func deleteReference(called ref: Data) {
-        let ret = SecItemDelete([kSecValuePersistentRef: ref] as CFDictionary)
+        var ret = SecItemDelete([kSecValuePersistentRef: ref] as CFDictionary)
+        #if os(macOS)
+        // SecItemDelete refuses to delete an item that the app created under
+        // another path, for example before the user renamed the app.
+        if ret == errSecInvalidOwnerEdit {
+            var item: SecKeychainItem?
+            ret = SecKeychainItemCopyFromPersistentReference(ref as CFData, &item)
+            if let item = item {
+                ret = SecKeychainItemDelete(item)
+            }
+        }
+        #endif
         if ret != errSecSuccess {
             wg_log(.error, message: "Unable to delete config from keychain: \(ret)")
         }
