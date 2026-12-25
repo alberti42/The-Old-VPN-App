@@ -140,68 +140,242 @@ extension TunnelConfiguration {
         }
 
         if let interfaceConfiguration = interfaceConfiguration {
-            self.init(name: name, interface: interfaceConfiguration, peers: peerConfigurations, renewalURL: renewalURL)
+            self.init(name: name, interface: interfaceConfiguration, peers: peerConfigurations, renewalURL: renewalURL,
+                      originalText: TunnelConfiguration.lines(of: wgQuickConfig).joined(separator: "\n"))
         } else {
             throw ParseError.noInterface
         }
     }
 
+    /// The configuration as text. If it was read from a text, the comments and
+    /// the layout of that text are kept, and only the lines whose values
+    /// changed since then are written anew.
+    ///
     /// - Parameter commentingOutForkKeys: comment out the keys that the official
     ///   WireGuard apps and wg-quick(8) reject, below a line that explains them.
     func asWgQuickConfig(commentingOutForkKeys: Bool = false) -> String {
-        var output = ""
-        if let renewalURL = renewalURL {
-            let prefix = commentingOutForkKeys ? "# " : ""
-            if commentingOutForkKeys {
-                output.append("# The Old VPN App only: the web page where you get a new configuration.\n")
-            }
-            output.append("\(prefix)[Tunnel]\n\(prefix)RenewalURL = \(renewalURL.absoluteString)\n\n")
+        let text = updatedOriginalText() ?? textWithoutComments()
+        return commentingOutForkKeys ? TunnelConfiguration.commentingOutForkKeys(in: text) : text
+    }
+
+    private typealias Field = (key: String, value: String)
+
+    private enum SectionKind: String {
+        case tunnel = "[Tunnel]"
+        case interface = "[Interface]"
+        case peer = "[Peer]"
+    }
+
+    /// A section of the text: its header and the lines below it.
+    private struct Section {
+        let kind: SectionKind
+        /// The comments directly above the header, and the header.
+        var head: [String]
+        var body: [String]
+
+        init(kind: SectionKind, head: [String], body: [String] = []) {
+            self.kind = kind
+            self.head = head
+            self.body = body
         }
-        output.append("[Interface]\n")
-        output.append("PrivateKey = \(interface.privateKey.base64Key)\n")
+
+        init(kind: SectionKind, fields: [Field]) {
+            self.init(kind: kind, head: [kind.rawValue], body: fields.map { "\($0.key) = \($0.value)" })
+        }
+
+        /// Writes the lines of the fields that differ, and keeps all others.
+        mutating func update(from oldFields: [Field], to newFields: [Field]) {
+            func value(of key: String, in fields: [Field]) -> String? {
+                return fields.first { $0.key.lowercased() == key }?.value
+            }
+            var writtenKeys = Set<String>()
+            var newBody = [String]()
+            var endOfFields = 0
+            for line in body {
+                if let key = TunnelConfiguration.key(of: line), value(of: key, in: oldFields) != value(of: key, in: newFields) {
+                    // The values of a key can be spread over several lines; the first one takes them all.
+                    guard let newValue = value(of: key, in: newFields), writtenKeys.insert(key).inserted else { continue }
+                    let endOfValue = line.prefix { $0 != "#" }.lastIndex { !$0.isWhitespace }!
+                    let comment = line.contains("#") ? line[line.index(after: endOfValue)...] : ""
+                    newBody.append("\(line[...line.firstIndex(of: "=")!]) \(newValue)\(comment)")
+                } else {
+                    newBody.append(line)
+                }
+                if TunnelConfiguration.key(of: line) != nil { endOfFields = newBody.count }
+            }
+            let addedFields = newFields.filter { value(of: $0.key.lowercased(), in: oldFields) == nil && !writtenKeys.contains($0.key.lowercased()) }
+            newBody.insert(contentsOf: addedFields.map { "\($0.key) = \($0.value)" }, at: endOfFields)
+            body = newBody
+        }
+    }
+
+    private static func lines(of text: String) -> [String] {
+        return text.split(omittingEmptySubsequences: false) { $0.isNewline }.map { String($0) }
+    }
+
+    private static func withoutComment(_ line: String) -> String {
+        return line.prefix { $0 != "#" }.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The key of a line `Key = value`, in lower case.
+    private static func key(of line: String) -> String? {
+        let line = withoutComment(line)
+        return line.firstIndex(of: "=").map { line[..<$0].trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+    }
+
+    private static func sectionKind(of line: String) -> SectionKind? {
+        let line = withoutComment(line).lowercased()
+        return [SectionKind.tunnel, .interface, .peer].first { $0.rawValue.lowercased() == line }
+    }
+
+    private static func tunnelFields(renewalURL: URL?) -> [Field] {
+        return renewalURL.map { [("RenewalURL", $0.absoluteString)] } ?? []
+    }
+
+    private static func fields(of interface: InterfaceConfiguration) -> [Field] {
+        var fields: [Field] = [("PrivateKey", interface.privateKey.base64Key)]
         if let listenPort = interface.listenPort {
-            output.append("ListenPort = \(listenPort)\n")
+            fields.append(("ListenPort", "\(listenPort)"))
         }
         if !interface.addresses.isEmpty {
-            let addressString = interface.addresses.map { $0.stringRepresentation }.joined(separator: ", ")
-            output.append("Address = \(addressString)\n")
+            fields.append(("Address", interface.addresses.map { $0.stringRepresentation }.joined(separator: ", ")))
         }
         if !interface.dns.isEmpty || !interface.dnsSearch.isEmpty {
-            var dnsLine = interface.dns.map { $0.stringRepresentation }
-            dnsLine.append(contentsOf: interface.dnsSearch)
-            let dnsString = dnsLine.joined(separator: ", ")
-            output.append("DNS = \(dnsString)\n")
+            fields.append(("DNS", (interface.dns.map { $0.stringRepresentation } + interface.dnsSearch).joined(separator: ", ")))
         }
         if !interface.dnsMatchDomains.isEmpty {
-            let dnsMatchString = interface.dnsMatchDomains.joined(separator: ", ")
-            if commentingOutForkKeys {
-                output.append("# The Old VPN App only: use the DNS servers above only for names under these domains.\n# ")
-            }
-            output.append("DNSMatchDomains = \(dnsMatchString)\n")
+            fields.append(("DNSMatchDomains", interface.dnsMatchDomains.joined(separator: ", ")))
         }
         if let mtu = interface.mtu {
-            output.append("MTU = \(mtu)\n")
+            fields.append(("MTU", "\(mtu)"))
+        }
+        return fields
+    }
+
+    private static func fields(of peer: PeerConfiguration) -> [Field] {
+        var fields: [Field] = [("PublicKey", peer.publicKey.base64Key)]
+        if let preSharedKey = peer.preSharedKey?.base64Key {
+            fields.append(("PresharedKey", preSharedKey))
+        }
+        if !peer.allowedIPs.isEmpty {
+            fields.append(("AllowedIPs", peer.allowedIPs.map { $0.stringRepresentation }.joined(separator: ", ")))
+        }
+        if let endpoint = peer.endpoint {
+            fields.append(("Endpoint", endpoint.stringRepresentation))
+        }
+        if let persistentKeepAlive = peer.persistentKeepAlive {
+            fields.append(("PersistentKeepalive", "\(persistentKeepAlive)"))
+        }
+        return fields
+    }
+
+    private func textWithoutComments() -> String {
+        var sections = [Section(kind: .interface, fields: TunnelConfiguration.fields(of: interface))]
+        if renewalURL != nil {
+            sections.insert(Section(kind: .tunnel, fields: TunnelConfiguration.tunnelFields(renewalURL: renewalURL)), at: 0)
+        }
+        sections += peers.map { Section(kind: .peer, fields: TunnelConfiguration.fields(of: $0)) }
+        return sections.map { ($0.head + $0.body).joined(separator: "\n") + "\n" }.joined(separator: "\n")
+    }
+
+    /// Returns nil if there is no original text, or if the result would not
+    /// have the values of this configuration.
+    private func updatedOriginalText() -> String? {
+        guard let originalText = originalText,
+              let original = try? TunnelConfiguration(fromWgQuickConfig: originalText, called: name) else { return nil }
+        if original == self { return originalText }
+
+        var linesAboveSections = [String]()
+        var sections = [Section]()
+        for line in TunnelConfiguration.lines(of: originalText) {
+            if let kind = TunnelConfiguration.sectionKind(of: line) {
+                var previousLines = sections.last?.body ?? linesAboveSections
+                var head = [line]
+                while let comment = previousLines.last, comment.contains("#"), TunnelConfiguration.withoutComment(comment).isEmpty {
+                    head.insert(previousLines.removeLast(), at: 0)
+                }
+                if sections.isEmpty {
+                    linesAboveSections = previousLines
+                } else {
+                    sections[sections.count - 1].body = previousLines
+                }
+                sections.append(Section(kind: kind, head: head))
+            } else if sections.isEmpty {
+                linesAboveSections.append(line)
+            } else {
+                sections[sections.count - 1].body.append(line)
+            }
         }
 
-        for peer in peers {
-            output.append("\n[Peer]\n")
-            output.append("PublicKey = \(peer.publicKey.base64Key)\n")
-            if let preSharedKey = peer.preSharedKey?.base64Key {
-                output.append("PresharedKey = \(preSharedKey)\n")
-            }
-            if !peer.allowedIPs.isEmpty {
-                let allowedIPsString = peer.allowedIPs.map { $0.stringRepresentation }.joined(separator: ", ")
-                output.append("AllowedIPs = \(allowedIPsString)\n")
-            }
-            if let endpoint = peer.endpoint {
-                output.append("Endpoint = \(endpoint.stringRepresentation)\n")
-            }
-            if let persistentKeepAlive = peer.persistentKeepAlive {
-                output.append("PersistentKeepalive = \(persistentKeepAlive)\n")
+        // The remaining peers of the original are paired with the remaining new ones: their public keys were edited.
+        var newPeers = [PeerConfiguration?](repeating: nil, count: original.peers.count)
+        var unpairedPeers = peers
+        for (index, oldPeer) in original.peers.enumerated() {
+            if let newIndex = unpairedPeers.firstIndex(where: { $0.publicKey == oldPeer.publicKey }) {
+                newPeers[index] = unpairedPeers.remove(at: newIndex)
             }
         }
+        for index in newPeers.indices where newPeers[index] == nil && !unpairedPeers.isEmpty {
+            newPeers[index] = unpairedPeers.removeFirst()
+        }
 
-        return output
+        var updatedSections = [Section]()
+        var peerIndex = 0
+        for var section in sections {
+            switch section.kind {
+            case .tunnel:
+                section.update(from: TunnelConfiguration.tunnelFields(renewalURL: original.renewalURL), to: TunnelConfiguration.tunnelFields(renewalURL: renewalURL))
+                // Without a field, only its comments are a reason to keep it.
+                if (section.head.dropLast() + section.body).allSatisfy({ $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) { continue }
+            case .interface:
+                section.update(from: TunnelConfiguration.fields(of: original.interface), to: TunnelConfiguration.fields(of: interface))
+            case .peer:
+                let newPeer = newPeers[peerIndex]
+                let oldPeer = original.peers[peerIndex]
+                peerIndex += 1
+                guard let peer = newPeer else { continue }
+                section.update(from: TunnelConfiguration.fields(of: oldPeer), to: TunnelConfiguration.fields(of: peer))
+            }
+            updatedSections.append(section)
+        }
+        if renewalURL != nil && !sections.contains(where: { $0.kind == .tunnel }) {
+            var section = Section(kind: .tunnel, fields: TunnelConfiguration.tunnelFields(renewalURL: renewalURL))
+            section.body.append("")
+            updatedSections.insert(section, at: 0)
+        }
+        var updatedLines = linesAboveSections + updatedSections.flatMap { $0.head + $0.body }
+        for peer in unpairedPeers {
+            while updatedLines.last?.isEmpty == true { updatedLines.removeLast() }
+            let section = Section(kind: .peer, fields: TunnelConfiguration.fields(of: peer))
+            updatedLines += [""] + section.head + section.body + [""]
+        }
+        let text = updatedLines.joined(separator: "\n")
+        guard let updated = try? TunnelConfiguration(fromWgQuickConfig: text, called: name), updated == self else {
+            wg_log(.error, staticMessage: "Unable to keep the comments of the configuration")
+            return nil
+        }
+        return text
+    }
+
+    private static func commentingOutForkKeys(in text: String) -> String {
+        var kind: SectionKind?
+        var isMatchDomainsExplained = false
+        var newLines = [String]()
+        for line in lines(of: text) {
+            if let newKind = sectionKind(of: line) {
+                kind = newKind
+                if newKind == .tunnel {
+                    newLines.append("# The Old VPN App only: the web page where you get a new configuration.")
+                }
+            }
+            let isMatchDomains = kind == .interface && key(of: line) == "dnsmatchdomains"
+            if isMatchDomains && !isMatchDomainsExplained {
+                newLines.append("# The Old VPN App only: use the DNS servers above only for names under these domains.")
+                isMatchDomainsExplained = true
+            }
+            newLines.append((kind == .tunnel || isMatchDomains) && !withoutComment(line).isEmpty ? "# " + line : line)
+        }
+        return newLines.joined(separator: "\n")
     }
 
     private static func collate(interfaceAttributes attributes: [String: String]) throws -> InterfaceConfiguration {
