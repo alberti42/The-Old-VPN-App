@@ -111,7 +111,7 @@
 "macEditDiscard" = "Discard";
 "macSheetButtonExportZip" = "Save";
 "macWindowTitleManageTunnels" = "Manage Tunnels";
-"tunnelsListTitle" = "WireGuard";
+"tunnelsListTitle" = "The Old VPN App";
 "macConfirmAndQuitAlertInfo" = "If you close the tunnels manager, The Old VPN App will continue to be available from the menu bar icon.";
 "macUnusableTunnelInfo" = "In case this tunnel was created by another user, only that user can view, edit, or activate this tunnel.";
 "alertTunnelActivationErrorTunnelIsNotInactiveMessage" = "The tunnel is already active or in the process of being activated";
@@ -214,7 +214,7 @@
 "deletePeerButtonTitle" = "Delete peer";
 "alertCantOpenInputZipFileTitle" = "Unable to read zip archive";
 "alertSystemErrorOnListingTunnelsTitle" = "Unable to list tunnels";
-"settingsVersionKeyWireGuardForIOS" = "WireGuard for iOS";
+"settingsVersionKeyWireGuardForIOS" = "The Old VPN App";
 "macMenuPaste" = "Paste";
 "macAlertMultipleInterfaces" = "Configuration must have only one ‘Interface’ section.";
 "macAppStoreUpdatingAlertMessage" = "App Store would like to update The Old VPN App";
