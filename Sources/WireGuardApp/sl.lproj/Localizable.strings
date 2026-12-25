@@ -20,7 +20,7 @@
 
 // Tunnels list menu
 
-"addTunnelMenuHeader" = "Dodaj nov tunel WireGuard";
+"addTunnelMenuHeader" = "Dodaj nov tunel";
 "addTunnelMenuImportFile" = "Uvozi iz datoteke ali arhiva";
 "addTunnelMenuQRCode" = "Skeniraj kodo QR";
 "addTunnelMenuFromScratch" = "Ustvari na novo";

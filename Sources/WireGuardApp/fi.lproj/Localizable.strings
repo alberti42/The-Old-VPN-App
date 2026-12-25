@@ -20,7 +20,7 @@
 
 // Tunnels list menu
 
-"addTunnelMenuHeader" = "Lisää uusi WireGuard tunneli";
+"addTunnelMenuHeader" = "Lisää uusi tunneli";
 "addTunnelMenuImportFile" = "Luo tiedostosta tai arkistosta";
 "addTunnelMenuQRCode" = "Luo QR-koodista";
 "addTunnelMenuFromScratch" = "Luo alusta";

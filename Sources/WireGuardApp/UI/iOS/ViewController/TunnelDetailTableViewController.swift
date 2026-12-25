@@ -53,11 +53,11 @@ class TunnelDetailTableViewController: UITableViewController {
         super.init(style: .grouped)
         loadSections()
         loadVisibleFields()
-        statusObservationToken = tunnel.observe(\.status) { [weak self] _, _ in
+        statusObservationToken = tunnel.observe(\.displayedStatus) { [weak self] _, _ in
             guard let self = self else { return }
-            if tunnel.status == .active {
+            if tunnel.displayedStatus == .active {
                 self.startUpdatingRuntimeConfiguration()
-            } else if tunnel.status == .inactive {
+            } else if tunnel.displayedStatus == .inactive {
                 self.reloadRuntimeConfiguration()
                 self.stopUpdatingRuntimeConfiguration()
             }
@@ -108,7 +108,7 @@ class TunnelDetailTableViewController: UITableViewController {
     }
 
     override func viewWillAppear(_ animated: Bool) {
-        if tunnel.status == .active {
+        if tunnel.displayedStatus == .active {
             self.startUpdatingRuntimeConfiguration()
         }
     }
@@ -335,7 +335,7 @@ extension TunnelDetailTableViewController {
         func update(cell: SwitchCell?, with tunnel: TunnelContainer) {
             guard let cell = cell else { return }
 
-            let status = tunnel.status
+            let status = tunnel.displayedStatus
             let isOnDemandEngaged = tunnel.isActivateOnDemandEnabled
 
             let isSwitchOn = (status == .activating || status == .active || isOnDemandEngaged)
@@ -382,7 +382,7 @@ extension TunnelDetailTableViewController {
         }
 
         update(cell: cell, with: tunnel)
-        cell.statusObservationToken = tunnel.observe(\.status) { [weak cell] tunnel, _ in
+        cell.statusObservationToken = tunnel.observe(\.displayedStatus) { [weak cell] tunnel, _ in
             update(cell: cell, with: tunnel)
         }
         cell.isOnDemandEnabledObservationToken = tunnel.observe(\.isActivateOnDemandEnabled) { [weak cell] tunnel, _ in

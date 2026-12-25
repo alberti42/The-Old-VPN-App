@@ -55,6 +55,11 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     }
     #endif
 
+    #if os(iOS)
+    /// The keychain references of the tunnels that run together with this one.
+    private var companionReferences = [Data]()
+    #endif
+
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         let activationAttemptId = options?["activationAttemptId"] as? String
         #if os(macOS)
@@ -84,7 +89,16 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         }
 
         // Start the tunnel
-        adapter.start(tunnelConfiguration: tunnelConfiguration) { adapterError in
+        #if os(iOS)
+        let companions = (tunnelProviderProtocol.passwordReference.map { CompanionTunnels.references(for: $0) } ?? []).compactMap { reference in
+            Keychain.openReference(called: reference).flatMap { try? TunnelConfiguration(fromWgQuickConfig: $0) }.map { (reference: reference, configuration: $0) }
+        }
+        companionReferences = companions.map { $0.reference }
+        let companionConfigurations = companions.map { $0.configuration }
+        #else
+        let companionConfigurations = [TunnelConfiguration]()
+        #endif
+        adapter.start(tunnelConfiguration: tunnelConfiguration, companionConfigurations: companionConfigurations) { adapterError in
             guard let adapterError = adapterError else {
                 let interfaceName = self.adapter.interfaceName ?? "unknown"
 
@@ -215,9 +229,19 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
                 }
                 completionHandler(data)
             }
-        } else {
-            completionHandler(nil)
+            return
         }
+        #if os(iOS)
+        if messageData == CompanionTunnels.statesMessage {
+            let references = companionReferences
+            adapter.getCompanionRuntimeConfigurations { settings in
+                let states = zip(references, settings).map { CompanionTunnels.State(passwordReference: $0, settings: $1) }
+                completionHandler(try? PropertyListEncoder().encode(states))
+            }
+            return
+        }
+        #endif
+        completionHandler(nil)
     }
 }
 

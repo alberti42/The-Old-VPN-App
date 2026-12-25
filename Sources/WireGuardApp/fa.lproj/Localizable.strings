@@ -20,7 +20,7 @@
 
 // Tunnels list menu
 
-"addTunnelMenuHeader" = "اضافه کردن تونل جدید وایرگارد";
+"addTunnelMenuHeader" = "اضافه کردن تونل جدید";
 "addTunnelMenuImportFile" = "ساختن از طریق پرونده یا آرشیو";
 "addTunnelMenuQRCode" = "ساختن از طریق QR کد";
 "addTunnelMenuFromScratch" = "ساختن از طریق خراش دادن";

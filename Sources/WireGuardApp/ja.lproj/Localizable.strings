@@ -20,7 +20,7 @@
 
 // Tunnels list menu
 
-"addTunnelMenuHeader" = "WireGuardトンネルの追加";
+"addTunnelMenuHeader" = "トンネルの追加";
 "addTunnelMenuImportFile" = "ファイル、アーカイブから作成";
 "addTunnelMenuQRCode" = "QRコードから作成";
 "addTunnelMenuFromScratch" = "空の状態から作成";
