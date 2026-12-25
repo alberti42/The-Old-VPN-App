@@ -100,6 +100,7 @@
 "tunnelPeerExcludePrivateIPs" = "Exclude private IPs";
 
 "tunnelSectionTitleOnDemand" = "On-Demand Activation";
+"settingsOnDemandFooter" = "Applies to all tunnels that are switched on.";
 
 "tunnelOnDemandCellular" = "Cellular";
 "tunnelOnDemandEthernet" = "Ethernet";
