@@ -16,6 +16,11 @@ class PacketTunnelSettingsGenerator {
     let tunnelConfiguration: TunnelConfiguration
     private(set) var resolvedEndpoints: [Endpoint?]
 
+    /// The tunnels that can carry the packets of this one. An endpoint that one
+    /// of them reaches keeps its address: DNS64 applies only to the network
+    /// outside the tunnels.
+    var outerTunnels = [TunnelConfiguration]()
+
     init(tunnelConfiguration: TunnelConfiguration, resolvedEndpoints: [Endpoint?]) {
         self.tunnelConfiguration = tunnelConfiguration
         self.resolvedEndpoints = resolvedEndpoints
@@ -29,7 +34,7 @@ class PacketTunnelSettingsGenerator {
         for (peer, resolvedEndpoint) in zip(self.tunnelConfiguration.peers, self.resolvedEndpoints) {
             wgSettings.append("public_key=\(peer.publicKey.hexKey)\n")
 
-            let result = resolvedEndpoint.map(Self.reresolveEndpoint)
+            let result = resolvedEndpoint.map(self.reresolveUnlessCarried)
             if case .success((_, let resolvedEndpoint)) = result {
                 if case .name = resolvedEndpoint.host { assert(false, "Endpoint is not resolved") }
                 wgSettings.append("endpoint=\(resolvedEndpoint.stringRepresentation)\n")
@@ -57,7 +62,7 @@ class PacketTunnelSettingsGenerator {
                 wgSettings.append("preshared_key=\(preSharedKey)\n")
             }
 
-            let result = resolvedEndpoint.map(Self.reresolveEndpoint)
+            let result = resolvedEndpoint.map(self.reresolveUnlessCarried)
             if case .success((_, let resolvedEndpoint)) = result {
                 if case .name = resolvedEndpoint.host { assert(false, "Endpoint is not resolved") }
                 wgSettings.append("endpoint=\(resolvedEndpoint.stringRepresentation)\n")
@@ -243,6 +248,11 @@ class PacketTunnelSettingsGenerator {
     /// tunnel configuration, so it may run on any queue.
     func resolveConfiguredEndpoints() -> [Result<Endpoint, DNSResolutionError>?] {
         return DNSResolver.resolveSync(endpoints: tunnelConfiguration.peers.map { $0.endpoint })
+    }
+
+    private func reresolveUnlessCarried(endpoint: Endpoint) -> EndpointResolutionResult {
+        if outerTunnels.contains(where: { $0.carries(endpoint) }) { return .success((endpoint, endpoint)) }
+        return Self.reresolveEndpoint(endpoint: endpoint)
     }
 
     private class func reresolveEndpoint(endpoint: Endpoint) -> EndpointResolutionResult {

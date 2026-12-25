@@ -444,6 +444,22 @@ class TunnelsManager {
         #endif
     }
 
+    #if os(iOS)
+    /// Finds the tunnels through which the server of `tunnel` is reached.
+    private func findOuterTunnels(of tunnel: TunnelContainer) {
+        tunnel.outerTunnels = []
+        var candidates = tunnels.filter { $0 !== tunnel }.compactMap { container in
+            container.tunnelConfiguration.map { (container: container, configuration: $0) }
+        }
+        var inner = tunnel.tunnelConfiguration
+        while let index = inner?.indexOfOuterTunnel(among: candidates.map { $0.configuration }) {
+            let outer = candidates.remove(at: index)
+            tunnel.outerTunnels.append(outer.container)
+            inner = outer.configuration
+        }
+    }
+    #endif
+
     func startActivation(of tunnel: TunnelContainer) {
         guard tunnels.contains(tunnel) else { return } // Ensure it's not deleted
         guard tunnel.status == .inactive else {
@@ -485,6 +501,9 @@ class TunnelsManager {
         #if targetEnvironment(simulator)
         tunnel.status = .active
         #else
+        #if os(iOS)
+        findOuterTunnels(of: tunnel)
+        #endif
         tunnel.startActivation(activationDelegate: activationDelegate)
         #endif
 
@@ -518,6 +537,7 @@ class TunnelsManager {
             guard let self = self else { return }
             if tunnel.status == .inactive {
                 if let waitingTunnel = self.tunnels.first(where: { $0.status == .waiting }) {
+                    self.findOuterTunnels(of: waitingTunnel)
                     waitingTunnel.startActivation(activationDelegate: self.activationDelegate)
                 }
                 self.waiteeObservationToken = nil
@@ -555,6 +575,9 @@ class TunnelsManager {
             }
 
             if tunnel.status == .restarting && session.status == .disconnected {
+                #if os(iOS)
+                self.findOuterTunnels(of: tunnel)
+                #endif
                 tunnel.startActivation(activationDelegate: self.activationDelegate)
                 return
             }
@@ -681,6 +704,11 @@ class TunnelContainer: NSObject {
         status = TunnelStatus(from: tunnelProvider.connection.status)
     }
 
+    /// The tunnels that must run together with this one, because its server is
+    /// reachable only through them. iOS allows one active VPN at a time, so the
+    /// extension runs them behind this one.
+    fileprivate var outerTunnels = [TunnelContainer]()
+
     fileprivate func startActivation(recursionCount: UInt = 0, lastError: Error? = nil, activationDelegate: TunnelsManagerActivationDelegate?) {
         if recursionCount >= 8 {
             wg_log(.error, message: "startActivation: Failed after 8 attempts. Giving up with \(lastError!)")
@@ -721,6 +749,13 @@ class TunnelContainer: NSObject {
             // The system extension runs as root and cannot read the login keychain.
             if let wgQuickConfig = tunnelConfiguration?.asWgQuickConfig() {
                 options["WgQuickConfig"] = wgQuickConfig as NSString
+            }
+            #endif
+            #if os(iOS)
+            let references = outerTunnels.compactMap { ($0.tunnelProvider.protocolConfiguration as? NETunnelProviderProtocol)?.passwordReference }
+            if !references.isEmpty {
+                wg_log(.info, message: "startActivation: '\(name)' runs through \(outerTunnels.map { "'\($0.name)'" }.joined(separator: ", "))")
+                options["OuterTunnels"] = references as NSArray
             }
             #endif
             try (tunnelProvider.connection as? NETunnelProviderSession)?.startTunnel(options: options)

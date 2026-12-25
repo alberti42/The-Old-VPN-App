@@ -84,7 +84,15 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         }
 
         // Start the tunnel
-        adapter.start(tunnelConfiguration: tunnelConfiguration) { adapterError in
+        #if os(iOS)
+        // The app passes the keychain references of the tunnels that carry this one.
+        let outerTunnelConfigurations = (options?["OuterTunnels"] as? [Data] ?? []).compactMap { reference in
+            Keychain.openReference(called: reference).flatMap { try? TunnelConfiguration(fromWgQuickConfig: $0) }
+        }
+        #else
+        let outerTunnelConfigurations = [TunnelConfiguration]()
+        #endif
+        adapter.start(tunnelConfiguration: tunnelConfiguration, outerTunnelConfigurations: outerTunnelConfigurations) { adapterError in
             guard let adapterError = adapterError else {
                 let interfaceName = self.adapter.interfaceName ?? "unknown"
 
