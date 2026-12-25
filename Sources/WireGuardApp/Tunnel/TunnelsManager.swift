@@ -272,6 +272,9 @@ class TunnelsManager {
                 let oldIndex = self.tunnels.firstIndex(of: tunnel)!
                 self.tunnels.sort { TunnelsManager.tunnelNameIsLessThan($0.name, $1.name) }
                 let newIndex = self.tunnels.firstIndex(of: tunnel)!
+                #if os(macOS)
+                self.previousTunnelNames = self.previousTunnelNames.map { $0 == oldName ? tunnelName : $0 }
+                #endif
                 self.tunnelsListDelegate?.tunnelMoved(from: oldIndex, to: newIndex)
                 #if os(iOS)
                 RecentTunnelsTracker.handleTunnelRenamed(oldName: oldName, newName: tunnelName)
@@ -443,6 +446,42 @@ class TunnelsManager {
         return tunnels.filter { $0.status != .inactive }
         #endif
     }
+
+    #if os(macOS)
+    /// The names of the tunnels that ran together when a tunnel was last
+    /// switched on, all were switched off at once, or the app quit. Switching
+    /// off one after the other keeps them all.
+    private static let previousTunnelNamesKey = "PreviousTunnels"
+
+    private var previousTunnelNames: [String] {
+        get { return UserDefaults.standard.stringArray(forKey: TunnelsManager.previousTunnelNamesKey) ?? [] }
+        set(value) { UserDefaults.standard.set(value, forKey: TunnelsManager.previousTunnelNamesKey) }
+    }
+
+    /// These tunnels, if no tunnel is on. Otherwise, those that are on have
+    /// replaced them.
+    var previousTunnels: [TunnelContainer] {
+        guard tunnelsInOperation().isEmpty else { return [] }
+        return previousTunnelNames.compactMap { tunnel(named: $0) }.filter { $0.status == .inactive && !$0.isActivateOnDemandEnabled && $0.isTunnelAvailableToUser }
+    }
+
+    func rememberTunnelsInOperation() {
+        let names = tunnelsInOperation().filter { $0.status != .deactivating }.map { $0.name }
+        if !names.isEmpty {
+            previousTunnelNames = names
+        }
+    }
+
+    func startActivationOfPreviousTunnels() {
+        for tunnel in previousTunnels {
+            if tunnel.hasOnDemandRules {
+                setOnDemandEnabled(true, on: tunnel) { _ in }
+            } else {
+                startActivation(of: tunnel)
+            }
+        }
+    }
+    #endif
 
     func startActivation(of tunnel: TunnelContainer) {
         guard tunnels.contains(tunnel) else { return } // Ensure it's not deleted

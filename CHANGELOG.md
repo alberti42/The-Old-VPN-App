@@ -8,9 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- In the menu bar, **Activate Previous** switches on the tunnels that ran last, and names them. It is shown when no tunnel is on.
 - `Scripts/firewall-exception.sh` adds an exception for your tunnels to the firewall of another VPN, such as NordVPN, and loads it again at every start of the Mac. [docs/firewall-exception.md](docs/firewall-exception.md) explains how to use it.
 - **Update keys from clipboard**, next to **Edit**: copy a new configuration from the same server, and the tunnel takes its private key, preshared keys and addresses, and keeps all other settings. It is meant for servers that issue a new configuration for each session, such as eduVPN. The app then clears the clipboard.
 - `RenewalURL` in the new section `[Tunnel]`: the address of the web page where you get a new configuration. The tunnel then has the button **Get new configuration…**, which opens the page in the browser. The official WireGuard apps, `wg-quick` and earlier versions of this fork reject files that contain this section; the export option **Comment out settings that the official WireGuard rejects** covers it.
+
+### Changed
+
+- In the Manage Tunnels window, the button that activates a tunnel is at the bottom, next to the other buttons, instead of between the fields of the interface.
 
 ### Fixed
 

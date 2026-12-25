@@ -14,6 +14,7 @@ class StatusMenu: NSMenu {
     var statusMenuItem: NSMenuItem?
     var networksMenuItem: NSMenuItem?
     var deactivateMenuItem: NSMenuItem?
+    private let activatePreviousMenuItem = NSMenuItem(title: "", action: #selector(activatePreviousClicked), keyEquivalent: "")
 
     private let tunnelsBreakdownMenu = NSMenu()
     private let tunnelsMenuItem = NSMenuItem(title: tr("macTunnelsMenuTitle"), action: nil, keyEquivalent: "")
@@ -68,12 +69,25 @@ class StatusMenu: NSMenu {
         deactivateMenuItem.target = self
         deactivateMenuItem.isHidden = true
         addItem(deactivateMenuItem)
+        activatePreviousMenuItem.target = self
+        addItem(activatePreviousMenuItem)
+        delegate = self
         self.statusMenuItem = statusMenuItem
         self.networksMenuItem = networksMenuItem
         self.deactivateMenuItem = deactivateMenuItem
     }
 
+    private func updateActivatePreviousMenuItem() {
+        let names = tunnelsManager.previousTunnels.map { $0.name }.joined(separator: ", ")
+        activatePreviousMenuItem.isHidden = names.isEmpty
+        // At most 40 characters, so that the menu does not grow wide. The tooltip has all names.
+        let shownNames = names.count > 40 ? names.prefix(39) + "…" : names
+        activatePreviousMenuItem.title = tr(format: "macMenuActivatePrevious (%@)", shownNames)
+        activatePreviousMenuItem.toolTip = names
+    }
+
     func updateStatusMenuItems() {
+        updateActivatePreviousMenuItem()
         guard let statusMenuItem = statusMenuItem, let networksMenuItem = networksMenuItem, let deactivateMenuItem = deactivateMenuItem else { return }
         guard !tunnelsInOperation.isEmpty else {
             statusMenuItem.title = tr(format: "macStatus (%@)", tr("tunnelStatusInactive"))
@@ -156,7 +170,12 @@ class StatusMenu: NSMenu {
         addItem(quitItem)
     }
 
+    @objc func activatePreviousClicked() {
+        tunnelsManager.startActivationOfPreviousTunnels()
+    }
+
     @objc func deactivateClicked() {
+        tunnelsManager.rememberTunnelsInOperation()
         for tunnel in tunnelsInOperation {
             tunnelsManager.startDeactivation(of: tunnel)
         }
@@ -192,6 +211,13 @@ class StatusMenu: NSMenu {
             ImportPanelPresenter.presentImportPanel(tunnelsManager: self.tunnelsManager,
                                                     sourceVC: manageTunnelsWindow.contentViewController)
         }
+    }
+}
+
+extension StatusMenu: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        // A tunnel may have been renamed or deleted.
+        updateActivatePreviousMenuItem()
     }
 }
 

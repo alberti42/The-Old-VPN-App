@@ -257,7 +257,7 @@ extension TunnelEditTableViewController {
             cell.keyboardType = .numberPad
         case .publicKey, .generateKeyPair:
             cell.keyboardType = .default
-        case .status, .toggleStatus:
+        case .status:
             fatalError("Unexpected interface field")
         }
 
