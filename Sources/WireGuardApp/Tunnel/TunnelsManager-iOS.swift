@@ -369,12 +369,8 @@ class TunnelsManager {
         let isAnotherOneOn = isAnyTunnelSwitchedOn
         do {
             try changeList { list in
-                if !isAnotherOneOn {
-                    // Stopped as a whole outside the app
-                    if list.switchedOn.count > 1 { list.previous = list.switchedOn }
-                    list.switchedOn = []
-                }
-                list.switchedOn += newTunnels.map { $0.name }
+                list.switchedOn = (isAnotherOneOn ? list.switchedOn : []) + newTunnels.map { $0.name }
+                list.previous = list.switchedOn
             }
         } catch {
             activationDelegate?.tunnelActivationAttemptFailed(tunnel: firstTunnel, error: .failedWhileSaving(systemError: error))
@@ -403,12 +399,13 @@ class TunnelsManager {
         return tunnels.contains { $0.isSwitchedOn }
     }
 
-    /// The tunnels that ran together before the VPN was last switched off as a
-    /// whole, in the app or in the iOS settings, and that are off now.
+    /// The tunnels that ran together last, if no tunnel is on. Otherwise, those
+    /// that are on have replaced them.
     var previousTunnels: [TunnelContainer] {
-        let wasStoppedAsAWhole = !isAnyTunnelSwitchedOn && list.switchedOn.count > 1
-        let names = wasStoppedAsAWhole ? list.switchedOn : list.previous ?? list.switchedOn
-        return names.compactMap { tunnel(named: $0) }.filter { !$0.isSwitchedOn }
+        guard !isAnyTunnelSwitchedOn else { return [] }
+        // More than one: the VPN was switched off in the iOS settings.
+        let names = list.switchedOn.count > 1 ? list.switchedOn : list.previous ?? list.switchedOn
+        return names.compactMap { tunnel(named: $0) }
     }
 
     func startActivationOfPreviousTunnels() {

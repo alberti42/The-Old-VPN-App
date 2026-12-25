@@ -22,8 +22,9 @@ struct TunnelList: Codable, Equatable {
     /// one, its name stays: a start from the iOS settings then runs it again.
     var switchedOn = [String]()
 
-    /// The names of the tunnels that ran together before the VPN was last
-    /// switched off as a whole. They run again only if the user asks for it.
+    /// The names of the tunnels that ran together when a tunnel was last
+    /// switched on, or all were switched off at once. Switching off one after
+    /// the other keeps them all. They run again only if the user asks for it.
     var previous: [String]?
 
     var switchedOnTunnels: [Tunnel] {
