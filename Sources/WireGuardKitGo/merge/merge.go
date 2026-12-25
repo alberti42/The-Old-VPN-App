@@ -56,11 +56,16 @@ type Config struct {
 	Addresses  []netip.Addr     // the first one of each IP version is used
 	AllowedIPs []netip.Prefix   // of all its peers
 	Endpoints  []netip.AddrPort // of all its peers, resolved
+
+	DNS          []netip.Addr // its DNS servers
+	MatchDomains []string     // the domains that these servers resolve
 }
 
-// Stats counts the packets that a Merger dropped.
+// Stats counts the packets that a Merger dropped, and the DNS queries that it
+// sent to another server than the host asked, with their answers.
 type Stats struct {
 	NoRoute, NoAddress, QueueFull uint64
+	DNSRedirected, DNSAnswered    uint64
 }
 
 type route struct {
@@ -70,9 +75,11 @@ type route struct {
 
 // Merger distributes the packets of one tun device to its members.
 type Merger struct {
-	host  tun.Device
-	stats Stats
-	ipID  uint32
+	stats   Stats // first, for the alignment of the counters
+	host    tun.Device
+	hostDNS []netip.Addr
+	dns     dnsTable
+	ipID    uint32
 
 	mu      sync.RWMutex
 	members []*Member
@@ -105,9 +112,10 @@ func firstAddr(addrs []netip.Addr, is4 bool) netip.Addr {
 	return netip.Addr{}
 }
 
-// New starts to read packets from host, which has the given addresses.
-func New(host tun.Device, hostAddresses []netip.Addr) *Merger {
-	m := &Merger{host: host, host4: firstAddr(hostAddresses, true), host6: firstAddr(hostAddresses, false)}
+// New starts to read packets from host, which has the given addresses and
+// DNS servers.
+func New(host tun.Device, hostAddresses, hostDNS []netip.Addr) *Merger {
+	m := &Merger{host: host, hostDNS: hostDNS, host4: firstAddr(hostAddresses, true), host6: firstAddr(hostAddresses, false)}
 	go m.readHost()
 	return m
 }
@@ -115,9 +123,12 @@ func New(host tun.Device, hostAddresses []netip.Addr) *Merger {
 // Close closes the tun device. Close the WireGuard devices of the members first.
 func (m *Merger) Close() error { return m.host.Close() }
 
-// Stats returns the number of dropped packets.
+// Stats returns the counters.
 func (m *Merger) Stats() Stats {
-	return Stats{atomic.LoadUint64(&m.stats.NoRoute), atomic.LoadUint64(&m.stats.NoAddress), atomic.LoadUint64(&m.stats.QueueFull)}
+	return Stats{
+		NoRoute: atomic.LoadUint64(&m.stats.NoRoute), NoAddress: atomic.LoadUint64(&m.stats.NoAddress), QueueFull: atomic.LoadUint64(&m.stats.QueueFull),
+		DNSRedirected: atomic.LoadUint64(&m.stats.DNSRedirected), DNSAnswered: atomic.LoadUint64(&m.stats.DNSAnswered),
+	}
 }
 
 // Add adds a member. network carries its packets when no other member does.
@@ -215,9 +226,12 @@ func (m *Merger) readHost() {
 		if !ok {
 			continue
 		}
-		m.mu.RLock()
-		member := m.lookup(dst, nil)
-		m.mu.RUnlock()
+		member := m.redirectQuery(pkt)
+		if member == nil {
+			m.mu.RLock()
+			member = m.lookup(dst, nil)
+			m.mu.RUnlock()
+		}
 		if member == nil {
 			atomic.AddUint64(&m.stats.NoRoute, 1)
 			continue
@@ -259,6 +273,7 @@ func (m *Merger) receive(member *Member, buf []byte, offset int) (int, error) {
 				return len(pkt), nil
 			}
 		}
+		m.restoreAnswer(member, pkt)
 		if host := m.hostAddr(dst.Is4()); host.IsValid() && host != own {
 			rewriteAddr(pkt, false, host)
 		}

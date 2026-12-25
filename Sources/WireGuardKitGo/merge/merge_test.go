@@ -14,6 +14,7 @@ import (
 	mrand "math/rand"
 	"net"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -265,18 +266,20 @@ func newSetup(t *testing.T) *setup {
 	}()
 	s.toOffice, s.toLab = officeTUN.Outbound, labTUN.Outbound
 
-	s.merger = New(s.host.TUN(), []netip.Addr{s.officeAddr, ip("fd20::4")})
+	s.merger = New(s.host.TUN(), []netip.Addr{s.officeAddr, ip("fd20::4")}, []netip.Addr{ip("198.51.100.21"), ip("198.51.100.79")})
 	officeEP := netip.AddrPortFrom(ip("127.0.0.1"), uint16(officePort))
 	s.addOffice = func() {
 		// Like at a real site, the allowed IPs contain the address of its own server.
 		m := s.merger.Add(Config{Name: "office", Addresses: []netip.Addr{s.officeAddr, ip("fd20::4")},
-			AllowedIPs: pfx("10.20.0.0/20", "198.51.100.0/24", "127.0.0.0/8", "fd20::/64"), Endpoints: []netip.AddrPort{officeEP}}, conn.NewStdNetBind())
+			AllowedIPs: pfx("10.20.0.0/20", "198.51.100.0/24", "127.0.0.0/8", "fd20::/64"), Endpoints: []netip.AddrPort{officeEP},
+			DNS: []netip.Addr{ip("198.51.100.21"), ip("198.51.100.79")}, MatchDomains: []string{"office.example"}}, conn.NewStdNetBind())
 		s.office = device.NewDevice(m.TUN(), m.Bind(), log)
 		start(t, s.office, fmt.Sprintf("private_key=%s\npublic_key=%s\nendpoint=%s\nallowed_ip=10.20.0.0/20\nallowed_ip=198.51.100.0/24\nallowed_ip=127.0.0.0/8\nallowed_ip=fd20::/64\n", phoneOffice.private, officeKey.public, officeEP))
 	}
 	s.addLab = func() {
 		m := s.merger.Add(Config{Name: "lab", Addresses: []netip.Addr{ip("10.30.0.115")},
-			AllowedIPs: pfx("10.30.0.0/24"), Endpoints: []netip.AddrPort{bind.addr}}, conn.NewStdNetBind())
+			AllowedIPs: pfx("10.30.0.0/24"), Endpoints: []netip.AddrPort{bind.addr},
+			DNS: []netip.Addr{ip("10.30.0.53")}, MatchDomains: []string{"Lab.internal."}}, conn.NewStdNetBind())
 		s.lab = device.NewDevice(m.TUN(), m.Bind(), log)
 		start(t, s.lab, fmt.Sprintf("private_key=%s\npublic_key=%s\nendpoint=%s\nallowed_ip=10.30.0.0/24\n", phoneLab.private, labKey.public, bind.addr))
 	}
@@ -355,6 +358,74 @@ func TestNestedTunnels(t *testing.T) {
 	s.both()
 	if st := s.merger.Stats(); st != (Stats{}) {
 		t.Errorf("dropped packets: %+v", st)
+	}
+}
+
+func query(id uint16, name string) []byte {
+	msg := []byte{byte(id >> 8), byte(id), 1, 0, 0, 1, 0, 0, 0, 0, 0, 0}
+	for _, label := range strings.Split(name, ".") {
+		msg = append(append(msg, byte(len(label))), label...)
+	}
+	return append(msg, 0, 0, 1, 0, 1)
+}
+
+func TestDNS(t *testing.T) {
+	s := newSetup(t)
+	s.addOffice()
+	s.addLab()
+	for i, c := range []struct {
+		name, asked, server string
+		network             chan []byte
+		reply               chan<- []byte
+	}{
+		{"vault.lab.internal", "198.51.100.21", "10.30.0.53", s.labNet, s.toLab},
+		{"VAULT.LAB.Internal", "198.51.100.79", "10.30.0.53", s.labNet, s.toLab},
+		{"lab.internal", "198.51.100.21", "10.30.0.53", s.labNet, s.toLab},
+		{"www.office.example", "198.51.100.79", "198.51.100.79", s.officeNet, s.toOffice},
+		{"notlab.internal", "198.51.100.21", "198.51.100.21", s.officeNet, s.toOffice},
+	} {
+		buf := make([]byte, 2048)
+		client, asked := netip.AddrPortFrom(s.officeAddr, uint16(6000+i)), netip.AddrPortFrom(ip(c.asked), 53)
+		q := query(uint16(i), c.name)
+		s.host.Outbound <- buf[:putUDP(buf, client, asked, 1, q)]
+		receive := func(from chan []byte) []byte {
+			select {
+			case pkt := <-from:
+				return pkt
+			case <-time.After(20 * time.Second):
+				t.Fatalf("%s: nothing arrived", c.name)
+				return nil
+			}
+		}
+		got := receive(c.network)
+		from, to, payload, ok := parseUDP(got)
+		if !ok || to != netip.AddrPortFrom(ip(c.server), 53) || !bytes.Equal(payload, q) || !checksumsValid(got) {
+			t.Fatalf("%s went to %v", c.name, to)
+		}
+		answer := append([]byte(nil), q...)
+		answer[2] |= 0x80
+		reply := make([]byte, 2048)
+		c.reply <- reply[:putUDP(reply, to, from, 1, answer)]
+		got = receive(s.host.Inbound)
+		from, to, payload, ok = parseUDP(got)
+		if !ok || from != asked || to != client || !bytes.Equal(payload, answer) || !checksumsValid(got) {
+			t.Fatalf("%s: the answer comes from %v to %v", c.name, from, to)
+		}
+	}
+	if st := s.merger.Stats(); st != (Stats{DNSRedirected: 3, DNSAnswered: 3}) {
+		t.Errorf("%+v", st)
+	}
+}
+
+func TestQueryName(t *testing.T) {
+	r := mrand.New(mrand.NewSource(3))
+	for i := 0; i < 100000; i++ {
+		msg := query(1, "a.example.internal")
+		msg[r.Intn(len(msg))] = byte(r.Int())
+		queryName(msg[:r.Intn(len(msg)+1)])
+	}
+	if name, ok := queryName(query(1, "A.example")); !ok || name != "a.example" {
+		t.Error(name, ok)
 	}
 }
 
