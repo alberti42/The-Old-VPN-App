@@ -5,6 +5,11 @@ import Foundation
 import Security
 
 class Keychain {
+    /// The names of the items begin with this. The app finds its items by their
+    /// references, not by these names.
+    private static let labelPrefix = "The Old VPN App: "
+    private static let oldLabelPrefix = "WireGuard Tunnel: "
+
     static func openReference(called ref: Data) -> String? {
         var result: CFTypeRef?
         let ret = SecItemCopyMatching([kSecValuePersistentRef: ref,
@@ -27,7 +32,7 @@ class Keychain {
         if bundleIdentifier.hasSuffix(".network-extension") {
             bundleIdentifier.removeLast(".network-extension".count)
         }
-        let itemLabel = "WireGuard Tunnel: \(name)"
+        let itemLabel = labelPrefix + name
         var items: [CFString: Any] = [kSecClass: kSecClassGenericPassword,
                                     kSecAttrLabel: itemLabel,
                                     kSecAttrAccount: name + ": " + UUID().uuidString,
@@ -103,20 +108,31 @@ class Keychain {
         }
     }
 
+    /// Deletes the items of the app that are not in the whitelist, and gives
+    /// those that are the present name if an earlier version saved them.
     static func deleteReferences(except whitelist: Set<Data>) {
         var result: CFTypeRef?
         let ret = SecItemCopyMatching([kSecClass: kSecClassGenericPassword,
                                        kSecAttrService: Bundle.main.bundleIdentifier as Any,
                                        kSecMatchLimit: kSecMatchLimitAll,
+                                       kSecReturnAttributes: true,
                                        kSecReturnPersistentRef: true] as CFDictionary,
                                       &result)
         if ret != errSecSuccess || result == nil {
             return
         }
-        guard let items = result as? [Data] else { return }
+        guard let items = result as? [[CFString: Any]] else { return }
         for item in items {
-            if !whitelist.contains(item) {
-                deleteReference(called: item)
+            guard let ref = item[kSecValuePersistentRef] as? Data else { continue }
+            if !whitelist.contains(ref) {
+                deleteReference(called: ref)
+            } else if let label = item[kSecAttrLabel] as? String, label.hasPrefix(oldLabelPrefix) {
+                let newLabel = labelPrefix + label.dropFirst(oldLabelPrefix.count)
+                let ret = SecItemUpdate([kSecValuePersistentRef: ref] as CFDictionary,
+                                        [kSecAttrLabel: newLabel] as CFDictionary)
+                if ret != errSecSuccess {
+                    wg_log(.error, message: "Unable to rename config in keychain: \(ret)")
+                }
             }
         }
     }
