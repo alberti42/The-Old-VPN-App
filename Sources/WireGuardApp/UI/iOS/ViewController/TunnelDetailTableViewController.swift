@@ -80,8 +80,6 @@ class TunnelDetailTableViewController: UITableViewController {
         tableView.register(KeyValueCell.self)
         tableView.register(ButtonCell.self)
         tableView.register(ChevronCell.self)
-
-        restorationIdentifier = "TunnelDetailVC:\(tunnel.name)"
     }
 
     private func loadSections() {
@@ -263,7 +261,6 @@ extension TunnelDetailTableViewController: TunnelEditTableViewControllerDelegate
         loadSections()
         loadVisibleFields()
         title = tunnel.name
-        restorationIdentifier = "TunnelDetailVC:\(tunnel.name)"
         tableView.reloadData()
     }
     func tunnelEditingCancelled() {
