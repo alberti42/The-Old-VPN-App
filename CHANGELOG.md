@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `Scripts/firewall-exception.sh` adds an exception for your tunnels to the firewall of another VPN, such as NordVPN, and loads it again at every start of the Mac. [docs/firewall-exception.md](docs/firewall-exception.md) explains how to use it.
 
+### Fixed
+
+- The app also deletes the keys of deleted tunnels, and replaced keys, from the keychain if it saved them under another file name, such as `WireGuard Fork.app`. Before, macOS refused to delete them, and they stayed there. The app deletes those that earlier versions left at its next launch.
+
 ## [2.2.0] - 2026-12-22
 
 ### Changed
