@@ -319,6 +319,7 @@
 
 "macMenuTitle" = "The Old VPN App";
 "macTunnelsMenuTitle" = "Tunnels";
+"macMenuActivatePrevious (%@)" = "Activate Previous: %@";
 "macMenuManageTunnels" = "Manage Tunnels";
 "macMenuImportTunnels" = "Import Tunnel(s) from File…";
 "macMenuAddEmptyTunnel" = "Add Empty Tunnel…";

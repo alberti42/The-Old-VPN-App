@@ -17,7 +17,6 @@ class TunnelViewModel {
         case dnsMatchDomains
         case renewalURL
         case status
-        case toggleStatus
 
         var localizedUIString: String {
             switch self {
@@ -32,7 +31,6 @@ class TunnelViewModel {
             case .dnsMatchDomains: return tr("tunnelInterfaceDNSMatchDomains")
             case .renewalURL: return tr("tunnelInterfaceRenewalURL")
             case .status: return tr("tunnelInterfaceStatus")
-            case .toggleStatus: return ""
             }
         }
     }
