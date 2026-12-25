@@ -151,9 +151,6 @@ class TunnelListCell: UITableViewCell {
             statusSwitch.isUserInteractionEnabled = (status == .inactive || status == .active)
         }
 
-        if status == .active, let tunnelName = tunnel.neededByTunnelName {
-            onDemandLabel.text = tr(format: "tunnelListCaptionUsedBy (%@)", tunnelName)
-        }
     }
 
     private func reset(animated: Bool) {

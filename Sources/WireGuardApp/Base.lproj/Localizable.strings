@@ -18,7 +18,6 @@
 "tunnelsListDeleteButtonTitle" = "Delete";
 "tunnelsListSelectedTitle (%d)" = "%d selected";
 "tunnelListCaptionOnDemand" = "On-Demand";
-"tunnelListCaptionUsedBy (%@)" = "used by %@";
 
 // Tunnels list menu
 
@@ -52,7 +51,6 @@
 "tunnelStatusInactive" = "Inactive";
 "tunnelStatusActivating" = "Activating";
 "tunnelStatusActive" = "Active";
-"tunnelStatusUsedBy (%@)" = "Active, used by %@";
 "tunnelStatusDeactivating" = "Deactivating";
 "tunnelStatusReasserting" = "Reactivating";
 "tunnelStatusRestarting" = "Restarting";

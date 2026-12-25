@@ -42,24 +42,6 @@ extension TunnelConfiguration {
         return allowedPrefixLength(containing: address) != nil
     }
 
-    /// Returns the index of the tunnel through which the server of this tunnel
-    /// is reached: the one with the most specific allowed IPs that contain the
-    /// server's address. A tunnel for all traffic does not count, because this
-    /// tunnel also works without it.
-    public func indexOfOuterTunnel(among others: [TunnelConfiguration]) -> Int? {
-        let ownKeys = Set(peers.map { $0.publicKey })
-        var best: (index: Int, length: UInt8)?
-        for endpoint in peers.compactMap({ $0.endpoint }) {
-            guard let address = endpoint.ipAddress else { continue }
-            for (index, other) in others.enumerated() where ownKeys.isDisjoint(with: other.peers.map { $0.publicKey }) {
-                if let length = other.allowedPrefixLength(containing: address), length > (best?.length ?? 0) {
-                    best = (index, length)
-                }
-            }
-        }
-        return best?.index
-    }
-
     /// The indexes of the tunnels in `all` that carry the packets of the tunnel
     /// at `index`, by the rule of the Go bridge: the most specific allowed IPs
     /// that contain a server's address, and of equal ones those of the first tunnel.

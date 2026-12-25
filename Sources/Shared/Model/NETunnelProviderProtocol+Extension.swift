@@ -125,9 +125,7 @@ extension NETunnelProviderProtocol {
 
 #if os(iOS)
 /// The tunnels that run together with a tunnel. iOS allows one active VPN at a
-/// time, so the extension runs them behind the interface of that tunnel: those
-/// that the user switched on in addition, and those through which the server of
-/// one of them is reached.
+/// time, so the extension runs them behind the interface of that tunnel.
 enum CompanionTunnels {
     /// The state of a companion, which the extension reports.
     struct State: Codable {

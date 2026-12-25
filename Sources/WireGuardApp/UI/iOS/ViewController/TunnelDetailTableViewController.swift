@@ -378,10 +378,6 @@ extension TunnelDetailTableViewController {
                 text = tr("tunnelStatusOnDemandDisabled")
             }
 
-            if status == .active, let tunnelName = tunnel.neededByTunnelName {
-                text = tr(format: "tunnelStatusUsedBy (%@)", tunnelName)
-            }
-
             cell.textLabel?.text = text
         }
 
