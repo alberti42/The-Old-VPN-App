@@ -34,7 +34,7 @@ class TunnelEditTableViewController: UITableViewController {
     let interfaceFieldsBySection: [[TunnelViewModel.InterfaceField]] = [
         [.name],
         [.privateKey, .publicKey, .generateKeyPair],
-        [.addresses, .listenPort, .mtu, .dns, .dnsMatchDomains]
+        [.addresses, .listenPort, .mtu, .dns, .dnsMatchDomains, .renewalURL]
     ]
 
     let peerFields: [TunnelViewModel.PeerField] = [
@@ -249,6 +249,9 @@ extension TunnelEditTableViewController {
         case .dnsMatchDomains:
             cell.placeholderText = tr("tunnelEditPlaceholderTextOptional")
             cell.keyboardType = .numbersAndPunctuation
+        case .renewalURL:
+            cell.placeholderText = tr("tunnelEditPlaceholderTextOptional")
+            cell.keyboardType = .URL
         case .listenPort, .mtu:
             cell.placeholderText = tr("tunnelEditPlaceholderTextAutomatic")
             cell.keyboardType = .numberPad

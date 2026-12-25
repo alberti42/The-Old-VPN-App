@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - `Scripts/firewall-exception.sh` adds an exception for your tunnels to the firewall of another VPN, such as NordVPN, and loads it again at every start of the Mac. [docs/firewall-exception.md](docs/firewall-exception.md) explains how to use it.
+- **Update keys from clipboard**, next to **Edit**: copy a new configuration from the same server, and the tunnel takes its private key, preshared keys and addresses, and keeps all other settings. It is meant for servers that issue a new configuration for each session, such as eduVPN. The app then clears the clipboard.
+- `RenewalURL` in the new section `[Tunnel]`: the address of the web page where you get a new configuration. The tunnel then has the button **Get new configuration…**, which opens the page in the browser. The official WireGuard apps, `wg-quick` and earlier versions of this fork reject files that contain this section; the export option **Comment out settings that the official WireGuard rejects** covers it.
+
+### Fixed
+
+- Texts that this fork added, and that are not translated, appear in English instead of as internal names such as `tunnelInterfaceDNSMatchDomains`.
 
 ## [2.2.0] - 2026-12-22
 

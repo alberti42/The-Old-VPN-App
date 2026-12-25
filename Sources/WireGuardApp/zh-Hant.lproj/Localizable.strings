@@ -9,7 +9,7 @@
 
 // Tunnels list UI
 
-"tunnelsListTitle" = "WireGuard";
+"tunnelsListTitle" = "The Old VPN App";
 "tunnelsListSettingsButtonTitle" = "設定";
 "tunnelsListCenteredAddTunnelButtonTitle" = "新增通道";
 "tunnelsListSwipeDeleteButtonTitle" = "刪除";
@@ -213,7 +213,7 @@
 "alertScanQRCodeUnreadableQRCodeTitle" = "Invalid Code";
 "alertSystemErrorOnListingTunnelsTitle" = "Unable to list tunnels";
 "tunnelPeerExcludePrivateIPs" = "Exclude private IPs";
-"settingsVersionKeyWireGuardForIOS" = "WireGuard for iOS";
+"settingsVersionKeyWireGuardForIOS" = "The Old VPN App";
 "tunnelInterfaceAddresses" = "Addresses";
 "macAlertMultipleInterfaces" = "Configuration must have only one ‘Interface’ section.";
 "scanQRCodeViewTitle" = "Scan QR code";

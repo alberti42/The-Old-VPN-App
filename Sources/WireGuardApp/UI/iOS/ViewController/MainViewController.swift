@@ -22,10 +22,6 @@ class MainViewController: UISplitViewController {
         super.init(nibName: nil, bundle: nil)
 
         viewControllers = [ masterNC, detailNC ]
-
-        restorationIdentifier = "MainVC"
-        masterNC.restorationIdentifier = "MasterNC"
-        detailNC.restorationIdentifier = "DetailNC"
     }
 
     required init?(coder aDecoder: NSCoder) {
@@ -60,6 +56,14 @@ class MainViewController: UISplitViewController {
     func allTunnelNames() -> [String]? {
         guard let tunnelsManager = self.tunnelsManager else { return nil }
         return tunnelsManager.mapTunnels { $0.name }
+    }
+
+    /// The name of the tunnel whose details are on screen, if any.
+    func displayedTunnelName() -> String? {
+        guard let tunnelsListVC = tunnelsListVC, let tunnel = tunnelsListVC.detailDisplayedTunnel else { return nil }
+        // On iPhone, going back to the list leaves detailDisplayedTunnel set.
+        if isCollapsed && tunnelsListVC.navigationController?.topViewController === tunnelsListVC { return nil }
+        return tunnel.name
     }
 }
 
@@ -110,10 +114,10 @@ extension MainViewController {
         }
     }
 
-    func importFromDisposableFile(url: URL) {
+    func importFromDisposableFiles(urls: [URL]) {
         let importFromFileBlock: (TunnelsManager) -> Void = { [weak self] tunnelsManager in
-            TunnelImporter.importFromFile(urls: [url], into: tunnelsManager, sourceVC: self, errorPresenterType: ErrorPresenter.self) {
-                _ = FileManager.deleteFile(at: url)
+            TunnelImporter.importFromFile(urls: urls, into: tunnelsManager, sourceVC: self, errorPresenterType: ErrorPresenter.self) {
+                urls.forEach { _ = FileManager.deleteFile(at: $0) }
             }
         }
         if let tunnelsManager = tunnelsManager {

@@ -15,6 +15,7 @@ class TunnelViewModel {
         case mtu
         case dns
         case dnsMatchDomains
+        case renewalURL
         case status
         case toggleStatus
 
@@ -29,6 +30,7 @@ class TunnelViewModel {
             case .mtu: return tr("tunnelInterfaceMTU")
             case .dns: return tr("tunnelInterfaceDNS")
             case .dnsMatchDomains: return tr("tunnelInterfaceDNSMatchDomains")
+            case .renewalURL: return tr("tunnelInterfaceRenewalURL")
             case .status: return tr("tunnelInterfaceStatus")
             case .toggleStatus: return ""
             }
@@ -91,6 +93,8 @@ class TunnelViewModel {
         var fieldsWithError = Set<InterfaceField>()
         var validatedConfiguration: InterfaceConfiguration?
         var validatedName: String?
+        /// From the `[Tunnel]` section; the apps show it with the interface.
+        var renewalURL: URL?
 
         subscript(field: InterfaceField) -> String {
             get {
@@ -124,10 +128,10 @@ class TunnelViewModel {
         func populateScratchpad() {
             guard let config = validatedConfiguration else { return }
             guard let name = validatedName else { return }
-            scratchpad = TunnelViewModel.InterfaceData.createScratchPad(from: config, name: name)
+            scratchpad = TunnelViewModel.InterfaceData.createScratchPad(from: config, name: name, renewalURL: renewalURL)
         }
 
-        private static func createScratchPad(from config: InterfaceConfiguration, name: String) -> [InterfaceField: String] {
+        private static func createScratchPad(from config: InterfaceConfiguration, name: String, renewalURL: URL?) -> [InterfaceField: String] {
             var scratchpad = [InterfaceField: String]()
             scratchpad[.name] = name
             scratchpad[.privateKey] = config.privateKey.base64Key
@@ -148,6 +152,9 @@ class TunnelViewModel {
             }
             if !config.dnsMatchDomains.isEmpty {
                 scratchpad[.dnsMatchDomains] = config.dnsMatchDomains.joined(separator: ", ")
+            }
+            if let renewalURL = renewalURL {
+                scratchpad[.renewalURL] = renewalURL.absoluteString
             }
             return scratchpad
         }
@@ -215,6 +222,15 @@ class TunnelViewModel {
             if let dnsMatchString = scratchpad[.dnsMatchDomains] {
                 config.dnsMatchDomains = dnsMatchString.splitToArray(trimmingCharacters: .whitespacesAndNewlines).filter { !$0.isEmpty }
             }
+            renewalURL = nil
+            if let renewalURLString = scratchpad[.renewalURL]?.trimmingCharacters(in: .whitespacesAndNewlines), !renewalURLString.isEmpty {
+                if let renewalURL = TunnelConfiguration.renewalURL(from: renewalURLString) {
+                    self.renewalURL = renewalURL
+                } else {
+                    fieldsWithError.insert(.renewalURL)
+                    errorMessages.append(tr("alertInvalidInterfaceMessageRenewalURLInvalid"))
+                }
+            }
 
             guard errorMessages.isEmpty else { return .error(errorMessages.first!) }
 
@@ -232,11 +248,11 @@ class TunnelViewModel {
             }
         }
 
-        func applyConfiguration(other: InterfaceConfiguration, otherName: String) -> [InterfaceField: Changes.FieldChange] {
+        func applyConfiguration(other: InterfaceConfiguration, otherName: String, otherRenewalURL: URL?) -> [InterfaceField: Changes.FieldChange] {
             if scratchpad.isEmpty {
                 populateScratchpad()
             }
-            let otherScratchPad = InterfaceData.createScratchPad(from: other, name: otherName)
+            let otherScratchPad = InterfaceData.createScratchPad(from: other, name: otherName, renewalURL: otherRenewalURL)
             var changes = [InterfaceField: Changes.FieldChange]()
             for field in InterfaceField.allCases {
                 switch (scratchpad[field] ?? "", otherScratchPad[field] ?? "") {
@@ -502,6 +518,7 @@ class TunnelViewModel {
         if let tunnelConfiguration = tunnelConfiguration {
             interfaceData.validatedConfiguration = tunnelConfiguration.interface
             interfaceData.validatedName = tunnelConfiguration.name
+            interfaceData.renewalURL = tunnelConfiguration.renewalURL
             for (index, peerConfiguration) in tunnelConfiguration.peers.enumerated() {
                 let peerData = PeerData(index: index)
                 peerData.validatedConfiguration = peerConfiguration
@@ -574,7 +591,7 @@ class TunnelViewModel {
                 return .error(tr("alertInvalidPeerMessagePublicKeyDuplicated"))
             }
 
-            let tunnelConfiguration = TunnelConfiguration(name: interfaceConfiguration.0, interface: interfaceConfiguration.1, peers: peerConfigurations)
+            let tunnelConfiguration = TunnelConfiguration(name: interfaceConfiguration.0, interface: interfaceConfiguration.1, peers: peerConfigurations, renewalURL: interfaceData.renewalURL)
             return .saved(tunnelConfiguration)
         }
     }
@@ -591,7 +608,7 @@ class TunnelViewModel {
     func applyConfiguration(other: TunnelConfiguration) -> Changes {
         // Replaces current data with data from other TunnelConfiguration, ignoring any changes in peer ordering.
 
-        let interfaceChanges = interfaceData.applyConfiguration(other: other.interface, otherName: other.name ?? "")
+        let interfaceChanges = interfaceData.applyConfiguration(other: other.interface, otherName: other.name ?? "", otherRenewalURL: other.renewalURL)
 
         var peerChanges = [(peerIndex: Int, changes: [PeerField: Changes.FieldChange])]()
         for otherPeer in other.peers {
