@@ -9,6 +9,7 @@ class TunnelDetailTableViewController: UITableViewController {
         case status
         case interface
         case peer(index: Int, peer: TunnelViewModel.PeerData)
+        case editText
         case updateKeys
         case delete
     }
@@ -80,6 +81,7 @@ class TunnelDetailTableViewController: UITableViewController {
         for (index, peer) in tunnelViewModel.peersData.enumerated() {
             sections.append(.peer(index: index, peer: peer))
         }
+        sections.append(.editText)
         sections.append(.updateKeys)
         sections.append(.delete)
     }
@@ -258,6 +260,8 @@ extension TunnelDetailTableViewController {
             return interfaceFieldIsVisible.filter { $0 }.count
         case .peer(let peerIndex, _):
             return peerFieldIsVisible[peerIndex].filter { $0 }.count
+        case .editText:
+            return 1
         case .updateKeys:
             return renewalURL != nil ? 2 : 1
         case .delete:
@@ -273,7 +277,7 @@ extension TunnelDetailTableViewController {
             return tr("tunnelSectionTitleInterface")
         case .peer:
             return tr("tunnelSectionTitlePeer")
-        case .updateKeys, .delete:
+        case .editText, .updateKeys, .delete:
             return nil
         }
     }
@@ -286,6 +290,8 @@ extension TunnelDetailTableViewController {
             return interfaceCell(for: tableView, at: indexPath)
         case .peer(let index, let peer):
             return peerCell(for: tableView, at: indexPath, with: peer, peerIndex: index)
+        case .editText:
+            return editTextCell(for: tableView, at: indexPath)
         case .updateKeys:
             return updateKeysCell(for: tableView, at: indexPath)
         case .delete:
@@ -384,6 +390,31 @@ extension TunnelDetailTableViewController {
             cell.value = peerData[field]
         }
         return cell
+    }
+
+    private func editTextCell(for tableView: UITableView, at indexPath: IndexPath) -> UITableViewCell {
+        let cell: ButtonCell = tableView.dequeueReusableCell(for: indexPath)
+        cell.hasDestructiveAction = false
+        cell.buttonText = tr("editAsTextButtonTitle")
+        cell.onTapped = { [weak self] in
+            self?.editText()
+        }
+        return cell
+    }
+
+    private func editText() {
+        PrivateDataConfirmation.confirmAccess(to: tr("iosViewPrivateData")) { [weak self] in
+            guard let self = self else { return }
+            guard let tunnelConfiguration = self.tunnel.tunnelConfiguration else {
+                ErrorPresenter.showErrorAlert(title: tr("macAlertCannotReadConfigTitle"), message: tr("alertTunnelActivationSavedConfigFailureMessage"), from: self)
+                return
+            }
+            let editVC = TunnelTextEditViewController(tunnelsManager: self.tunnelsManager, tunnel: self.tunnel, tunnelConfiguration: tunnelConfiguration)
+            editVC.delegate = self
+            let editNC = UINavigationController(rootViewController: editVC)
+            editNC.modalPresentationStyle = .fullScreen
+            self.present(editNC, animated: true)
+        }
     }
 
     private func updateKeysCell(for tableView: UITableView, at indexPath: IndexPath) -> UITableViewCell {

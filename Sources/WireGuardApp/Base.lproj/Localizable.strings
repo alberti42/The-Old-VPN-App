@@ -141,6 +141,7 @@
 "deletePeerConfirmationAlertMessage" = "Delete this peer?";
 
 "openRenewalPageButtonTitle" = "Get new configuration…";
+"editAsTextButtonTitle" = "Edit as text";
 "updateKeysButtonTitle" = "Update keys from clipboard";
 "alertUpdateKeysDoneTitle" = "Keys updated";
 "alertUpdateKeysDoneMessage" = "The private key, the preshared key and the addresses were updated. The clipboard no longer contains them.";
