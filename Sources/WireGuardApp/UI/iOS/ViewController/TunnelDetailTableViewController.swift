@@ -16,7 +16,7 @@ class TunnelDetailTableViewController: UITableViewController {
 
     static let interfaceFields: [TunnelViewModel.InterfaceField] = [
         .name, .publicKey, .addresses,
-        .listenPort, .mtu, .dns, .dnsMatchDomains
+        .listenPort, .mtu, .dns, .dnsMatchDomains, .renewalURL
     ]
 
     static let peerFields: [TunnelViewModel.PeerField] = [
@@ -34,6 +34,7 @@ class TunnelDetailTableViewController: UITableViewController {
     var tunnelViewModel: TunnelViewModel
     var onDemandViewModel: ActivateOnDemandViewModel
 
+    private var renewalURL: URL?
     private var sections = [Section]()
     private var interfaceFieldIsVisible = [Bool]()
     private var peerFieldIsVisible = [[Bool]]()
@@ -45,7 +46,9 @@ class TunnelDetailTableViewController: UITableViewController {
     init(tunnelsManager: TunnelsManager, tunnel: TunnelContainer) {
         self.tunnelsManager = tunnelsManager
         self.tunnel = tunnel
-        tunnelViewModel = TunnelViewModel(tunnelConfiguration: tunnel.tunnelConfiguration)
+        let tunnelConfiguration = tunnel.tunnelConfiguration
+        tunnelViewModel = TunnelViewModel(tunnelConfiguration: tunnelConfiguration)
+        renewalURL = tunnelConfiguration?.renewalURL
         onDemandViewModel = ActivateOnDemandViewModel(tunnel: tunnel)
         super.init(style: .grouped)
         loadSections()
@@ -258,7 +261,9 @@ class TunnelDetailTableViewController: UITableViewController {
 
 extension TunnelDetailTableViewController: TunnelEditTableViewControllerDelegate {
     func tunnelSaved(tunnel: TunnelContainer) {
-        tunnelViewModel = TunnelViewModel(tunnelConfiguration: tunnel.tunnelConfiguration)
+        let tunnelConfiguration = tunnel.tunnelConfiguration
+        tunnelViewModel = TunnelViewModel(tunnelConfiguration: tunnelConfiguration)
+        renewalURL = tunnelConfiguration?.renewalURL
         onDemandViewModel = ActivateOnDemandViewModel(tunnel: tunnel)
         loadSections()
         loadVisibleFields()
@@ -285,7 +290,9 @@ extension TunnelDetailTableViewController {
             return peerFieldIsVisible[peerIndex].filter { $0 }.count
         case .onDemand:
             return onDemandViewModel.isWiFiInterfaceEnabled ? 2 : 1
-        case .updateKeys, .delete:
+        case .updateKeys:
+            return renewalURL != nil ? 2 : 1
+        case .delete:
             return 1
         }
     }
@@ -456,8 +463,13 @@ extension TunnelDetailTableViewController {
 
     private func updateKeysCell(for tableView: UITableView, at indexPath: IndexPath) -> UITableViewCell {
         let cell: ButtonCell = tableView.dequeueReusableCell(for: indexPath)
-        cell.buttonText = tr("updateKeysButtonTitle")
         cell.hasDestructiveAction = false
+        if let renewalURL = renewalURL, indexPath.row == 0 {
+            cell.buttonText = tr("openRenewalPageButtonTitle")
+            cell.onTapped = { UIApplication.shared.open(renewalURL) }
+            return cell
+        }
+        cell.buttonText = tr("updateKeysButtonTitle")
         cell.onTapped = { [weak self] in
             self?.updateKeysFromClipboard()
         }

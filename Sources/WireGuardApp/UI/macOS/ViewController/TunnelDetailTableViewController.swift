@@ -35,7 +35,7 @@ class TunnelDetailTableViewController: NSViewController {
 
     static let interfaceFields: [TunnelViewModel.InterfaceField] = [
         .name, .status, .publicKey, .addresses,
-        .listenPort, .mtu, .dns, .dnsMatchDomains, .toggleStatus
+        .listenPort, .mtu, .dns, .dnsMatchDomains, .renewalURL, .toggleStatus
     ]
 
     static let peerFields: [TunnelViewModel.PeerField] = [
@@ -67,6 +67,15 @@ class TunnelDetailTableViewController: NSViewController {
         return button
     }()
 
+    /// Shown only for a tunnel with a renewal page.
+    let openRenewalPageButton: NSButton = {
+        let button = NSButton()
+        button.title = tr("openRenewalPageButtonTitle")
+        button.setButtonType(.momentaryPushIn)
+        button.bezelStyle = .rounded
+        return button
+    }()
+
     let updateKeysButton: NSButton = {
         let button = NSButton()
         button.title = tr("updateKeysButtonTitle")
@@ -94,6 +103,10 @@ class TunnelDetailTableViewController: NSViewController {
     }
 
     var onDemandViewModel: ActivateOnDemandViewModel
+
+    private var renewalURL: URL? {
+        didSet { updateOpenRenewalPageButton() }
+    }
 
     private var tableViewModelRowsBySection = [[(isVisible: Bool, modelRow: TableViewModelRow)]]()
     private var tableViewModelRows = [TableViewModelRow]()
@@ -132,6 +145,10 @@ class TunnelDetailTableViewController: NSViewController {
         editButton.target = self
         editButton.action = #selector(handleEditTunnelAction)
 
+        openRenewalPageButton.target = self
+        openRenewalPageButton.action = #selector(handleOpenRenewalPageAction)
+        renewalURL = tunnel.tunnelConfiguration?.renewalURL
+
         updateKeysButton.target = self
         updateKeysButton.action = #selector(handleUpdateKeysAction)
 
@@ -144,17 +161,21 @@ class TunnelDetailTableViewController: NSViewController {
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
 
+        // The stack view closes the gap of the hidden button.
+        let buttons = NSStackView(views: [openRenewalPageButton, updateKeysButton, editButton])
+        buttons.orientation = .horizontal
+        buttons.alignment = .firstBaseline
+        buttons.spacing = 8
+
         let containerView = NSView()
         let bottomControlsContainer = NSLayoutGuide()
         containerView.addLayoutGuide(bottomControlsContainer)
         containerView.addSubview(box)
         containerView.addSubview(scrollView)
-        containerView.addSubview(editButton)
-        containerView.addSubview(updateKeysButton)
+        containerView.addSubview(buttons)
         box.translatesAutoresizingMaskIntoConstraints = false
         scrollView.translatesAutoresizingMaskIntoConstraints = false
-        editButton.translatesAutoresizingMaskIntoConstraints = false
-        updateKeysButton.translatesAutoresizingMaskIntoConstraints = false
+        buttons.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
             containerView.topAnchor.constraint(equalTo: scrollView.topAnchor),
@@ -165,11 +186,9 @@ class TunnelDetailTableViewController: NSViewController {
             bottomControlsContainer.heightAnchor.constraint(equalToConstant: 32),
             scrollView.bottomAnchor.constraint(equalTo: bottomControlsContainer.topAnchor),
             bottomControlsContainer.bottomAnchor.constraint(equalTo: containerView.bottomAnchor),
-            editButton.trailingAnchor.constraint(equalTo: bottomControlsContainer.trailingAnchor, constant: -1),
-            bottomControlsContainer.bottomAnchor.constraint(equalTo: editButton.bottomAnchor, constant: 1),
-            updateKeysButton.trailingAnchor.constraint(equalTo: editButton.leadingAnchor, constant: -8),
-            updateKeysButton.leadingAnchor.constraint(greaterThanOrEqualTo: bottomControlsContainer.leadingAnchor),
-            updateKeysButton.firstBaselineAnchor.constraint(equalTo: editButton.firstBaselineAnchor)
+            buttons.trailingAnchor.constraint(equalTo: bottomControlsContainer.trailingAnchor, constant: -1),
+            buttons.leadingAnchor.constraint(greaterThanOrEqualTo: bottomControlsContainer.leadingAnchor),
+            bottomControlsContainer.bottomAnchor.constraint(equalTo: buttons.bottomAnchor, constant: 1)
         ])
 
         NSLayoutConstraint.activate([
@@ -237,6 +256,16 @@ class TunnelDetailTableViewController: NSViewController {
             self.presentAsSheet(tunnelEditVC)
             self.tunnelEditVC = tunnelEditVC
         }
+    }
+
+    private func updateOpenRenewalPageButton() {
+        openRenewalPageButton.isHidden = renewalURL == nil
+        openRenewalPageButton.toolTip = renewalURL.map { tr(format: "macToolTipOpenRenewalPage (%@)", $0.absoluteString) }
+    }
+
+    @objc func handleOpenRenewalPageAction() {
+        guard let renewalURL = renewalURL else { return }
+        NSWorkspace.shared.open(renewalURL)
     }
 
     /// Takes the keys and addresses from the configuration in the clipboard,
@@ -604,7 +633,9 @@ extension TunnelDetailTableViewController: NSTableViewDelegate {
 
 extension TunnelDetailTableViewController: TunnelEditViewControllerDelegate {
     func tunnelSaved(tunnel: TunnelContainer) {
-        tunnelViewModel = TunnelViewModel(tunnelConfiguration: tunnel.tunnelConfiguration)
+        let tunnelConfiguration = tunnel.tunnelConfiguration
+        tunnelViewModel = TunnelViewModel(tunnelConfiguration: tunnelConfiguration)
+        renewalURL = tunnelConfiguration?.renewalURL
         onDemandViewModel = ActivateOnDemandViewModel(tunnel: tunnel)
         updateTableViewModelRowsBySection()
         updateTableViewModelRows()

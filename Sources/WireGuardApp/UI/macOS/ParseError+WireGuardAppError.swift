@@ -47,6 +47,12 @@ extension TunnelConfiguration.ParseError: WireGuardAppError {
             return (tr(format: "macAlertInvalidLine (%@)", String(line)), "")
         case .peerHasInvalidLastHandshakeTime(let line):
             return (tr(format: "macAlertInvalidLine (%@)", String(line)), "")
+        case .multipleTunnelSections:
+            return (tr("macAlertMultipleTunnelSections"), "")
+        case .tunnelHasInvalidRenewalURL(let value):
+            return (tr(format: "macAlertRenewalURLInvalid (%@)", value), tr("alertInvalidInterfaceMessageRenewalURLInvalid"))
+        case .tunnelHasUnrecognizedKey(let value):
+            return (tr(format: "macAlertUnrecognizedTunnelKey (%@)", value), tr("macAlertInfoUnrecognizedTunnelKey"))
         case .multiplePeersWithSamePublicKey:
             return (tr("alertInvalidPeerMessagePublicKeyDuplicated"), "")
         case .multipleEntriesForKey(let value):
