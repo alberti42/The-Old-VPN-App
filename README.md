@@ -154,7 +154,7 @@ Version 1.0.16 (27), the official app. With eduVPN connected, the routing table 
 
 ## Building the iOS app
 
-The app also runs on iOS, from version 15. It is not in the App Store, and the releases do not contain it: you build it with Xcode and install it on your own iPhone.
+The app also runs on iOS, from version 15. It is not in the App Store: Apple accepts VPN apps there only from organizations. The releases do not contain it either: you build it with Xcode and install it on your own iPhone.
 
 You need a paid membership in the [Apple Developer Program](https://developer.apple.com/programs/), because Apple does not allow apps with a VPN for free accounts. The app runs until its provisioning profile expires, one year after Xcode created it; then build and install it again.
 
