@@ -10,6 +10,8 @@ This is a continuation of [wireguard-apple](https://git.zx2c4.com/wireguard-appl
 
 Three split tunnels active at the same time. Each one carries only the traffic for its allowed IPs, and its DNS servers answer only for its match domains.
 
+The app also runs on the iPhone: see [The iOS app](#the-ios-app).
+
 The app is free and not commercial, and it is not meant to compete with the original app. If development of the original resumes and these features are included, this fork will be retired.
 
 It was called "WireGuard Fork" until version 2.2.0-beta.1, and was renamed at the request of the trademark owner. It is not affiliated with or endorsed by the WireGuard project. WireGuard is a registered trademark of Jason A. Donenfeld.
@@ -23,6 +25,14 @@ It was called "WireGuard Fork" until version 2.2.0-beta.1, and was renamed at th
 Above the release notes, the update window reminds you to review the update before installing it, with links to its commits on GitHub, to the review issue, to its release page, and to "Verifying a download".
 
 Download the ZIP from the [releases](https://github.com/alberti42/The-Old-VPN-App/releases), unpack it and move `The Old VPN App.app` to /Applications. If you already use the app under its earlier name, WireGuard Fork, update it with **Check for Updates…** in its menu instead: both have the same bundle ID and must not be installed side by side. The update keeps the file name `WireGuard Fork.app`; to change it, quit the app and rename the file to `The Old VPN App.app` in Finder. The app is signed with Developer ID and notarized.
+
+If System Settings still shows the icon of WireGuard Fork next to your tunnels under **VPN**, macOS took it from its icon cache, which a restart does not clear. To delete the cache, for all apps, run these commands in Terminal. macOS creates it again.
+
+```sh
+sudo rm -rf /Library/Caches/com.apple.iconservices.store
+sudo killall iconservicesd iconservicesagent
+killall "System Settings"
+```
 
 **Before you move the app to the Trash, export your tunnels** in the Manage Tunnels window. macOS then removes the system extension and the tunnels too.
 
@@ -115,6 +125,54 @@ RenewalURL = https://vpn.example.com/
 ```
 
 The address must start with `https://`, without a user name and without `#`.
+
+## The iOS app
+
+The app also runs on iOS, from version 15. It is not in the App Store: Apple accepts VPN apps there only from organizations. The releases do not contain it either: you build it with Xcode and install it on your own iPhone.
+
+| Light | Dark |
+|:---:|:---:|
+| <img src="docs/ios-tunnels-light.png" width="260" alt="The tunnel list of the iOS app in light mode, with three split tunnels switched on and the button Disconnect all"> | <img src="docs/ios-tunnels-dark.png" width="260" alt="The same list in dark mode"> |
+
+- **Several tunnels at once.** iOS allows one active VPN at a time, so the app runs all tunnels that are switched on behind one VPN, which appears in the iOS settings under the name of the app. Each tunnel carries only the traffic for its allowed IPs, and its DNS servers answer only for its match domains.
+- **A tunnel through another one.** If the server of tunnel A is in the allowed IPs of tunnel B and both are on, the encrypted packets of A go through B.
+- **Disconnect all** switches all tunnels off. **Reconnect** appears when no tunnel is on, and switches on the tunnels that ran last.
+- **Edit with fields** and **Edit as text** change a configuration. The text also shows its comments.
+
+Switching a tunnel on or off restarts all running ones, so open connections may drop. On-demand activation is one setting for all tunnels.
+
+To move your tunnels from the Mac, export them in the Manage Tunnels window, send the ZIP file to the iPhone, for example with AirDrop, and import it with **+**, **Create from file or archive**. The file contains your private keys: delete it afterwards. Do not switch on the same tunnel on the Mac and on the iPhone at once, because both then use the same key.
+
+### Building the iOS app
+
+You need a paid membership in the [Apple Developer Program](https://developer.apple.com/programs/), because Apple does not allow apps with a VPN for free accounts. The app runs until its provisioning profile expires, one year after Xcode created it; then build and install it again.
+
+1. Install Go (`brew install go`) and Xcode. In Xcode's settings, sign in with your Apple account.
+2. Create the configuration file, which git ignores:
+
+   ```sh
+   cp Sources/WireGuardApp/Config/Developer.xcconfig.template Sources/WireGuardApp/Config/Developer.xcconfig
+   ```
+
+   In this file, set `DEVELOPMENT_TEAM` to your team ID, and `APP_ID_IOS` to a bundle ID of your own, for example `com.example.oldvpnapp.ios`. Bundle IDs are unique, so you cannot use the one of another developer. `APP_ID_MACOS` is only used for the macOS app. Keep your bundle ID: with another one, iOS installs a second app, without your tunnels.
+3. Connect the iPhone to the Mac, and switch on **Developer Mode** on the iPhone, in Settings under **Privacy & Security**.
+4. Build the app. Xcode registers the bundle IDs, the app group and the iPhone in your developer account, and creates the provisioning profiles:
+
+   ```sh
+   xcrun xcodebuild -project WireGuard.xcodeproj -scheme WireGuardiOS \
+     -configuration Release -destination "generic/platform=iOS" \
+     -derivedDataPath build-ios \
+     -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
+   ```
+
+5. Find the identifier of the iPhone with `xcrun devicectl list devices`, and install the app:
+
+   ```sh
+   xcrun devicectl device install app --device <identifier> \
+     "build-ios/Build/Products/Release-iphoneos/The Old VPN App.app"
+   ```
+
+To update the app, repeat steps 4 and 5. The tunnels stay. The installation switches the VPN off.
 
 ## Comparison with other macOS clients
 
