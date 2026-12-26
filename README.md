@@ -24,6 +24,14 @@ Above the release notes, the update window reminds you to review the update befo
 
 Download the ZIP from the [releases](https://github.com/alberti42/The-Old-VPN-App/releases), unpack it and move `The Old VPN App.app` to /Applications. If you already use the app under its earlier name, WireGuard Fork, update it with **Check for Updates…** in its menu instead: both have the same bundle ID and must not be installed side by side. The update keeps the file name `WireGuard Fork.app`; to change it, quit the app and rename the file to `The Old VPN App.app` in Finder. The app is signed with Developer ID and notarized.
 
+If System Settings still shows the icon of WireGuard Fork next to your tunnels under **VPN**, macOS took it from its icon cache, which a restart does not clear. To delete the cache, for all apps, run these commands in Terminal. macOS creates it again.
+
+```sh
+sudo rm -rf /Library/Caches/com.apple.iconservices.store
+sudo killall iconservicesd iconservicesagent
+killall "System Settings"
+```
+
 **Before you move the app to the Trash, export your tunnels** in the Manage Tunnels window. macOS then removes the system extension and the tunnels too.
 
 ## Verifying a download
