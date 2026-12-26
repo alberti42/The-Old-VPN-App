@@ -10,6 +10,8 @@ This is a continuation of [wireguard-apple](https://git.zx2c4.com/wireguard-appl
 
 Three split tunnels active at the same time. Each one carries only the traffic for its allowed IPs, and its DNS servers answer only for its match domains.
 
+The app also runs on the iPhone: see [The iOS app](#the-ios-app).
+
 The app is free and not commercial, and it is not meant to compete with the original app. If development of the original resumes and these features are included, this fork will be retired.
 
 It was called "WireGuard Fork" until version 2.2.0-beta.1, and was renamed at the request of the trademark owner. It is not affiliated with or endorsed by the WireGuard project. WireGuard is a registered trademark of Jason A. Donenfeld.
@@ -124,37 +126,24 @@ RenewalURL = https://vpn.example.com/
 
 The address must start with `https://`, without a user name and without `#`.
 
-## Comparison with other macOS clients
-
-How each client handles the two setups this fork was made for: a WireGuard tunnel inside another VPN, and several tunnels at the same time. Tested on macOS 27.2.1 on 2026-12-05, with eduVPN as the other VPN.
-
-| Client | Tunnel inside another VPN | Several tunnels at once |
-|---|---|---|
-| The Old VPN App | yes | yes |
-| WireGuard (App Store) | no | no |
-| Passepartout | no | no |
-| WireGuide | not yet tested | not yet tested |
-| LockPlus | not yet tested | not yet tested |
-
-### WireGuard (App Store)
-
-Version 1.0.16 (27), the official app. With eduVPN connected, the routing table sent the WireGuard server's address into eduVPN's tunnel, but the app's packets left through Wi-Fi (`en0`), past eduVPN: 1480 bytes sent, 0 received, and the handshake never completed. Activating a tunnel deactivates the active one; pull request #63, included in this fork, removes that rule on macOS.
-
-### Passepartout
-
-[Passepartout](https://github.com/partout-io/passepartout) 3.12.9 (4204), from its GitHub release (free features), with its tunnel in a system extension. Only one profile is active at a time: activating one disconnects the other. With eduVPN connected, its packets left through Wi-Fi (`en0`), past eduVPN: 296 bytes sent, 0 received.
-
-### WireGuide
-
-[WireGuide](https://github.com/korjwl1/wireguide). Not yet tested. According to its README, it runs `wireguard-go` in a root helper, as `wg-quick` does, and works on macOS, Windows and Linux.
-
-### LockPlus
-
-[LockPlus](https://github.com/steiale/lockplus). Not yet tested. According to its README, it runs WireGuard and OpenVPN tunnels in a system extension, with a kill switch enforced by macOS.
-
-## Building the iOS app
+## The iOS app
 
 The app also runs on iOS, from version 15. It is not in the App Store: Apple accepts VPN apps there only from organizations. The releases do not contain it either: you build it with Xcode and install it on your own iPhone.
+
+| Light | Dark |
+|:---:|:---:|
+| <img src="docs/ios-tunnels-light.png" width="260" alt="The tunnel list of the iOS app in light mode, with three split tunnels switched on and the button Disconnect all"> | <img src="docs/ios-tunnels-dark.png" width="260" alt="The same list in dark mode"> |
+
+- **Several tunnels at once.** iOS allows one active VPN at a time, so the app runs all tunnels that are switched on behind one VPN, which appears in the iOS settings under the name of the app. Each tunnel carries only the traffic for its allowed IPs, and its DNS servers answer only for its match domains.
+- **A tunnel through another one.** If the server of tunnel A is in the allowed IPs of tunnel B and both are on, the encrypted packets of A go through B.
+- **Disconnect all** switches all tunnels off. **Reconnect** appears when no tunnel is on, and switches on the tunnels that ran last.
+- **Edit with fields** and **Edit as text** change a configuration. The text also shows its comments.
+
+Switching a tunnel on or off restarts all running ones, so open connections may drop. On-demand activation is one setting for all tunnels.
+
+To move your tunnels from the Mac, export them in the Manage Tunnels window, send the ZIP file to the iPhone, for example with AirDrop, and import it with **+**, **Create from file or archive**. The file contains your private keys: delete it afterwards. Do not switch on the same tunnel on the Mac and on the iPhone at once, because both then use the same key.
+
+### Building the iOS app
 
 You need a paid membership in the [Apple Developer Program](https://developer.apple.com/programs/), because Apple does not allow apps with a VPN for free accounts. The app runs until its provisioning profile expires, one year after Xcode created it; then build and install it again.
 
@@ -184,6 +173,34 @@ You need a paid membership in the [Apple Developer Program](https://developer.ap
    ```
 
 To update the app, repeat steps 4 and 5. The tunnels stay. The installation switches the VPN off.
+
+## Comparison with other macOS clients
+
+How each client handles the two setups this fork was made for: a WireGuard tunnel inside another VPN, and several tunnels at the same time. Tested on macOS 27.2.1 on 2026-12-05, with eduVPN as the other VPN.
+
+| Client | Tunnel inside another VPN | Several tunnels at once |
+|---|---|---|
+| The Old VPN App | yes | yes |
+| WireGuard (App Store) | no | no |
+| Passepartout | no | no |
+| WireGuide | not yet tested | not yet tested |
+| LockPlus | not yet tested | not yet tested |
+
+### WireGuard (App Store)
+
+Version 1.0.16 (27), the official app. With eduVPN connected, the routing table sent the WireGuard server's address into eduVPN's tunnel, but the app's packets left through Wi-Fi (`en0`), past eduVPN: 1480 bytes sent, 0 received, and the handshake never completed. Activating a tunnel deactivates the active one; pull request #63, included in this fork, removes that rule on macOS.
+
+### Passepartout
+
+[Passepartout](https://github.com/partout-io/passepartout) 3.12.9 (4204), from its GitHub release (free features), with its tunnel in a system extension. Only one profile is active at a time: activating one disconnects the other. With eduVPN connected, its packets left through Wi-Fi (`en0`), past eduVPN: 296 bytes sent, 0 received.
+
+### WireGuide
+
+[WireGuide](https://github.com/korjwl1/wireguide). Not yet tested. According to its README, it runs `wireguard-go` in a root helper, as `wg-quick` does, and works on macOS, Windows and Linux.
+
+### LockPlus
+
+[LockPlus](https://github.com/steiale/lockplus). Not yet tested. According to its README, it runs WireGuard and OpenVPN tunnels in a system extension, with a kill switch enforced by macOS.
 
 ## Releasing
 
