@@ -374,6 +374,12 @@ class TunnelsManager {
         if shouldEnsureOnDemandEnabled {
             tunnelProviderManager.isOnDemandEnabled = true
         }
+        #if os(macOS)
+        // macOS must not start the tunnel before the extension has the new
+        // configuration: setOnDemandEnabled() hands it over, then enables on-demand.
+        let isOnDemandDelayed = tunnelProviderManager.isOnDemandEnabled && (isTunnelConfigurationChanged || isActivatingOnDemand)
+        if isOnDemandDelayed { tunnelProviderManager.isOnDemandEnabled = false }
+        #endif
 
         tunnelProviderManager.saveToPreferences { [weak self] error in
             if let error = error {
@@ -408,11 +414,25 @@ class TunnelsManager {
 
             if isTunnelConfigurationChanged {
                 if tunnel.status == .active || tunnel.status == .activating || tunnel.status == .reasserting {
+                    #if os(macOS)
+                    tunnel.isOnDemandEnabledBeforeRestart = isOnDemandDelayed
+                    #endif
                     // Turn off the tunnel, and then turn it back on, so the changes are made effective
                     tunnel.status = .restarting
                     (tunnel.tunnelProvider.connection as? NETunnelProviderSession)?.stopTunnel()
                 }
             }
+
+            #if os(macOS)
+            if isOnDemandDelayed {
+                if tunnel.status == .restarting {
+                    completionHandler(nil)
+                } else {
+                    self.setOnDemandEnabled(true, on: tunnel, completionHandler: completionHandler)
+                }
+                return
+            }
+            #endif
 
             if isActivatingOnDemand {
                 // Reload tunnel after saving.
@@ -511,6 +531,56 @@ class TunnelsManager {
             completionHandler(nil)
             return
         }
+        #if os(macOS)
+        if isOnDemandEnabled {
+            handOverConfiguration(of: tunnel) { [weak self] error in
+                if let error = error {
+                    completionHandler(error)
+                } else {
+                    self?.saveOnDemandEnabled(true, on: tunnel, completionHandler: completionHandler)
+                }
+            }
+            return
+        }
+        #endif
+        saveOnDemandEnabled(isOnDemandEnabled, on: tunnel, completionHandler: completionHandler)
+    }
+
+    #if os(macOS)
+    /// Gives the extension the configuration, which it cannot read from the
+    /// keychain when macOS starts the tunnel. macOS must know the entry as
+    /// enabled before.
+    private func handOverConfiguration(of tunnel: TunnelContainer, completionHandler: @escaping (TunnelsManagerError?) -> Void) {
+        let tunnelProviderManager = tunnel.tunnelProvider
+        let load = {
+            tunnelProviderManager.loadFromPreferences { error in
+                if let error = error {
+                    wg_log(.error, message: "Hand over configuration: Loading failed: \(error)")
+                    completionHandler(TunnelsManagerError.systemErrorOnModifyTunnel(systemError: error))
+                    return
+                }
+                tunnel.storeConfigurationInExtension { completionHandler(nil) }
+            }
+        }
+        guard !tunnelProviderManager.isEnabled else {
+            load()
+            return
+        }
+        tunnelProviderManager.isEnabled = true
+        tunnelProviderManager.isOnDemandEnabled = false
+        tunnelProviderManager.saveToPreferences { error in
+            if let error = error {
+                wg_log(.error, message: "Hand over configuration: Saving failed: \(error)")
+                completionHandler(TunnelsManagerError.systemErrorOnModifyTunnel(systemError: error))
+                return
+            }
+            load()
+        }
+    }
+    #endif
+
+    private func saveOnDemandEnabled(_ isOnDemandEnabled: Bool, on tunnel: TunnelContainer, completionHandler: @escaping (TunnelsManagerError?) -> Void) {
+        let tunnelProviderManager = tunnel.tunnelProvider
         let isActivatingOnDemand = !tunnelProviderManager.isOnDemandEnabled && isOnDemandEnabled
         tunnelProviderManager.isOnDemandEnabled = isOnDemandEnabled
         tunnelProviderManager.isEnabled = true
@@ -746,6 +816,18 @@ class TunnelsManager {
                 tunnel.onDeactivated = nil
             }
 
+            #if os(macOS)
+            if tunnel.isOnDemandEnabledBeforeRestart && session.status == .disconnected {
+                tunnel.isOnDemandEnabledBeforeRestart = false
+                let isRestarting = tunnel.status == .restarting
+                self.setOnDemandEnabled(true, on: tunnel) { _ in
+                    // The rules may leave the tunnel as it is, for example inside another VPN.
+                    if isRestarting && tunnel.status == .restarting { tunnel.startActivation(activationDelegate: self.activationDelegate) }
+                }
+                return
+            }
+            #endif
+
             if tunnel.status == .restarting && session.status == .disconnected {
                 tunnel.startActivation(activationDelegate: self.activationDelegate)
                 return
@@ -839,6 +921,13 @@ class TunnelContainer: NSObject {
     /// editing it, enables and saves it.
     fileprivate var hasVPNEntry = true
 
+    /// The app restarts the tunnel with a new configuration, and then enables
+    /// on-demand activation again.
+    fileprivate var isOnDemandEnabledBeforeRestart = false
+
+    /// The extension stores the configuration; the tunnel does not start.
+    private var isStoringConfiguration = false
+
     var canBeSwitchedOn: Bool {
         return isTunnelAvailableToUser && (hasOnDemandRules ? !isActivateOnDemandEnabled : status == .inactive)
     }
@@ -880,6 +969,9 @@ class TunnelContainer: NSObject {
     }
 
     func refreshStatus() {
+        #if os(macOS)
+        if isStoringConfiguration { return }
+        #endif
         if (status == .restarting) || (status == .waiting && tunnelProvider.connection.status == .disconnected) {
             return
         }
@@ -959,6 +1051,47 @@ class TunnelContainer: NSObject {
             }
         }
     }
+
+    #if os(macOS)
+    /// Hands the configuration to the extension, for later starts by macOS.
+    /// The extension stores it and ends the start with an error, before it
+    /// creates an interface. An active tunnel has its configuration already.
+    fileprivate func storeConfigurationInExtension(completionHandler: @escaping () -> Void) {
+        guard let session = tunnelProvider.connection as? NETunnelProviderSession, session.status == .disconnected,
+              let wgQuickConfig = tunnelConfiguration?.asWgQuickConfig() else {
+            completionHandler()
+            return
+        }
+        var token: NotificationToken?
+        var (hasStarted, isFinished) = (false, false)
+        let finish = { [weak self] in
+            guard !isFinished else { return }
+            isFinished = true
+            token = nil
+            self?.isStoringConfiguration = false
+            completionHandler()
+        }
+        isStoringConfiguration = true
+        token = NotificationCenter.default.observe(name: .NEVPNStatusDidChange, object: session, queue: OperationQueue.main) { _ in
+            if session.status != .disconnected {
+                hasStarted = true
+            } else if hasStarted {
+                finish()
+            }
+        }
+        do {
+            try session.startTunnel(options: ["WgQuickConfigToStore": wgQuickConfig as NSString])
+        } catch {
+            wg_log(.error, message: "Unable to hand the configuration to the extension: \(error)")
+            finish()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+            if !isFinished { wg_log(.error, staticMessage: "The extension did not confirm the configuration within 5 seconds") }
+            finish()
+        }
+        _ = token
+    }
+    #endif
 
     fileprivate func startDeactivation() {
         wg_log(.debug, message: "startDeactivation: Tunnel: \(name)")

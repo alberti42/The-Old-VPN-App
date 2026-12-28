@@ -75,6 +75,16 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         wg_log(.default, message: "Starting tunnel from the " + (activationAttemptId == nil ? "OS directly, rather than the app" : "app"))
 
         #if os(macOS)
+        if let wgQuickConfig = options?["WgQuickConfigToStore"] as? String {
+            // The app only hands over the configuration, for later starts by macOS.
+            wg_log(.default, staticMessage: "Storing the configuration, without starting the tunnel")
+            if let proto = self.protocolConfiguration as? NETunnelProviderProtocol {
+                Self.storeConfiguration(wgQuickConfig, for: proto)
+            }
+            completionHandler(PacketTunnelProviderError.savedProtocolConfigurationIsInvalid)
+            return
+        }
+
         registerStartedTunnel()
         #endif
 
@@ -252,21 +262,12 @@ extension PacketTunnelProvider {
      * on-demand rules). On iOS the keychain is read as before. */
     static func tunnelConfiguration(from proto: NETunnelProviderProtocol, options: [String: NSObject]?) -> TunnelConfiguration? {
         #if os(macOS)
-        let cacheURL = configCacheURL(for: proto)
         if let wgQuickConfig = options?["WgQuickConfig"] as? String {
-            if let cacheURL = cacheURL {
-                do {
-                    try FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-                    try Data(wgQuickConfig.utf8).write(to: cacheURL, options: .atomic)
-                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: cacheURL.path)
-                } catch {
-                    wg_log(.error, message: "Unable to store the configuration cache: \(error.localizedDescription)")
-                }
-            }
+            storeConfiguration(wgQuickConfig, for: proto)
             return try? TunnelConfiguration(fromWgQuickConfig: wgQuickConfig)
         }
-        if let cacheURL = cacheURL, let data = try? Data(contentsOf: cacheURL), let wgQuickConfig = String(data: data, encoding: .utf8) {
-            wg_log(.info, staticMessage: "Using the configuration cached at the last start from the app")
+        if let cacheURL = configCacheURL(for: proto), let data = try? Data(contentsOf: cacheURL), let wgQuickConfig = String(data: data, encoding: .utf8) {
+            wg_log(.info, staticMessage: "Using the configuration stored by the app")
             return try? TunnelConfiguration(fromWgQuickConfig: wgQuickConfig)
         }
         #endif
@@ -300,6 +301,17 @@ extension PacketTunnelProvider {
     #endif
 
     #if os(macOS)
+    private static func storeConfiguration(_ wgQuickConfig: String, for proto: NETunnelProviderProtocol) {
+        guard let cacheURL = configCacheURL(for: proto) else { return }
+        do {
+            try FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try Data(wgQuickConfig.utf8).write(to: cacheURL, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: cacheURL.path)
+        } catch {
+            wg_log(.error, message: "Unable to store the configuration cache: \(error.localizedDescription)")
+        }
+    }
+
     /* One file per tunnel, named by a hash of the tunnel's keychain reference. */
     private static func configCacheURL(for proto: NETunnelProviderProtocol) -> URL? {
         guard let ref = proto.passwordReference,
