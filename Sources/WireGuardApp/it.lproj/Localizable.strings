@@ -59,7 +59,7 @@
 "tunnelStatusAddendumOnDemand" = " (Su richiesta)";
 "tunnelStatusOnDemandDisabled" = "Su richiesta Disabilitato";
 "tunnelStatusAddendumOnDemandEnabled" = ", Su richiesta Abilitato";
-"tunnelStatusAddendumOnDemandDisabled" = ", Su richiesta Disabilitato";
+"tunnelStatusAddendumOnDemandPaused" = ", Su richiesta In pausa";
 
 "macToggleStatusButtonActivate" = "Attivato";
 "macToggleStatusButtonActivating" = "Attivazione…";
@@ -68,9 +68,8 @@
 "macToggleStatusButtonReasserting" = "Riattivazione…";
 "macToggleStatusButtonRestarting" = "Riavvio…";
 "macToggleStatusButtonWaiting" = "In attesa…";
-"macToggleStatusButtonEnableOnDemand" = "Abilita Su richiesta";
-"macToggleStatusButtonDisableOnDemand" = "Disabilita Su richiesta";
-"macToggleStatusButtonDisableOnDemandDeactivate" = "Disabilita e Disattiva Su richiesta";
+"macToggleStatusButtonResumeOnDemand" = "Riprendi Su richiesta";
+"macToggleStatusButtonPauseOnDemand" = "Sospendi Su richiesta";
 
 "tunnelSectionTitleInterface" = "Interfaccia";
 
@@ -429,6 +428,9 @@
 
 "macToolTipEditTunnel" = "Modifica tunnel (⌘E)";
 "macToolTipToggleStatus" = "Commuta stato (⌘T)";
+"macToolTipDeactivateOnDemand" = "Disattiva il tunnel e sospende le sue regole su richiesta finché non le riprendi (⌘T)";
+"macToolTipPauseOnDemand" = "Mantiene il tunnel disattivato finché non riprendi le sue regole su richiesta (⌘T)";
+"macToolTipResumeOnDemand" = "macOS attiva e disattiva di nuovo il tunnel secondo le sue regole su richiesta (⌘T)";
 
 // Mac log view
 
