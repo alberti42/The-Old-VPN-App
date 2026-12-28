@@ -37,7 +37,7 @@ extension TunnelConfiguration {
             updatedPeer.preSharedKey = newConfiguration.peers.first { $0.publicKey == peer.publicKey }?.preSharedKey
             return updatedPeer
         }
-        return TunnelConfiguration(name: name, interface: updatedInterface, peers: updatedPeers, renewalURL: renewalURL)
+        return TunnelConfiguration(name: name, interface: updatedInterface, peers: updatedPeers, renewalURL: renewalURL, originalText: originalText)
     }
 }
 

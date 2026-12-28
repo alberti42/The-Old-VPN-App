@@ -251,6 +251,12 @@ class TunnelsManager {
         if tunnelProviderManager.tunnelConfiguration != tunnelConfiguration {
             tunnelProviderManager.setTunnelConfiguration(tunnelConfiguration)
             isTunnelConfigurationChanged = true
+        } else if tunnelProviderManager.tunnelConfiguration?.asWgQuickConfig() != tunnelConfiguration.asWgQuickConfig() {
+            // Only comments or the layout differ: an active tunnel keeps running.
+            guard tunnelProviderManager.replaceText(of: tunnelConfiguration) else {
+                completionHandler(TunnelsManagerError.systemErrorOnModifyTunnel(systemError: NEVPNError(.configurationReadWriteFailed)))
+                return
+            }
         }
         tunnelProviderManager.isEnabled = true
 
@@ -783,5 +789,14 @@ extension NETunnelProviderManager {
 
     func isEquivalentTo(_ tunnel: TunnelContainer) -> Bool {
         return localizedDescription == tunnel.name
+    }
+
+    /// Saves the text of a configuration with the same values. The reference to
+    /// the keychain item stays the same.
+    func replaceText(of tunnelConfiguration: TunnelConfiguration) -> Bool {
+        guard let reference = protocolConfiguration?.passwordReference,
+              Keychain.updateReference(called: reference, containing: tunnelConfiguration.asWgQuickConfig()) else { return false }
+        objc_setAssociatedObject(self, &NETunnelProviderManager.cachedConfigKey, tunnelConfiguration, objc_AssociationPolicy.OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        return true
     }
 }
