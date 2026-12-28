@@ -19,12 +19,12 @@ This is a continuation of [wireguard-apple](https://git.zx2c4.com/wireguard-appl
 > Configurations are imported just as in the original WireGuard app, and the same files work. To take over your tunnels from it, choose **Export Tunnels to Zip…** in its menu, and import the ZIP file here.
 >
 > If you already use the app, also under its earlier name WireGuard Fork, choose **Check for Updates…** in its menu instead.
+>
+> **Looking for the iOS app**, with several tunnels at once and split DNS? Go to [The iOS app](#the-ios-app). It is not in the App Store: you build it with Xcode and install it on your own iPhone.
 
 <img src="docs/manage-tunnels.png" width="729" alt="The Manage Tunnels window with three split tunnels active at the same time; keys and addresses are covered">
 
 Three split tunnels active at the same time. Each one carries only the traffic for its allowed IPs, and its DNS servers answer only for its match domains.
-
-The app also runs on the iPhone: see [The iOS app](#the-ios-app).
 
 The app is free and not commercial, and it is not meant to compete with the original app. If development of the original resumes and these features are included, this fork will be retired.
 
