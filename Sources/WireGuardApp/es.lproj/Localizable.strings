@@ -86,11 +86,6 @@
 "tunnelPeerTxBytes" = "Datos enviados";
 "tunnelPeerLastHandshakeTime" = "Último saludo de manos";
 "tunnelPeerExcludePrivateIPs" = "Excluir direcciones privadas";
-"tunnelSectionTitleSplitDNS" = "DNS";
-"tunnelEditSplitDNS" = "DNS dividido";
-"tunnelEditSplitDNSTooltip" = "Usar los servidores DNS del túnel solo para sus dominios de búsqueda, en lugar de para todas las consultas del sistema.";
-"alertSplitDNSRequiresSearchDomainsTitle" = "El DNS dividido requiere servidores DNS y dominios de búsqueda";
-"alertSplitDNSRequiresSearchDomainsMessage" = "Para usar el DNS dividido, indica en la entrada DNS del túnel tanto los servidores DNS como los dominios que se resolverán a través de ellos, p. ej.: 'DNS = 10.0.0.53, corp.example.com'";
 
 "tunnelSectionTitleOnDemand" = "Activación bajo demanda";
 
@@ -131,7 +126,7 @@
 
 "deleteTunnelButtonTitle" = "Eliminar túnel";
 "deleteTunnelConfirmationAlertButtonTitle" = "Eliminar";
-"deleteTunnelConfirmationAlertMessage" = "¿Eliminar túnel %d?";
+"deleteTunnelConfirmationAlertMessage" = "¿Eliminar este túnel?";
 
 "tunnelEditPlaceholderTextRequired" = "Requerido";
 "tunnelEditPlaceholderTextOptional" = "Opcional";
@@ -329,7 +324,6 @@
 "macNameFieldExportZip" = "Exportar túneles a:";
 "macSheetButtonExportZip" = "Guardar";
 
-"macButtonDeleteTunnels (%d)" = "Eliminar %d túneles";
 
 "macButtonEdit" = "Editar";
 "macFieldOnDemand" = "Bajo demanda:";
@@ -441,8 +435,8 @@
 "macAlertMultipleEntriesForKey (%@)" = "Solo debe haber una entrada por sección para la clave ‘%@’";
 "macAppVersion (%@)" = "Versión de la app: %@";
 "macGoBackendVersion (%@)" = "Versión del backend Go: %@";
-"macConfirmAndQuitInfoWithActiveTunnel (%@)" = "Si cierras el gestor de túneles, WireGuard seguirá disponible desde el icono de la barra de menús.\n\nTen en cuenta que si sales completamente de WireGuard, el túnel activo ('%@') seguirá activo hasta que lo desactives desde esta aplicación o desde el panel Red de Ajustes del Sistema.";
-"macConfirmAndQuitInfoWithMultipleActiveTunnels (%@)" = "Si cierras el gestor de túneles, WireGuard seguirá disponible desde el icono de la barra de menús.\n\nTen en cuenta que si sales completamente de WireGuard, los túneles activos ('%@') seguirán activos hasta que los desactives desde esta aplicación o desde el panel Red de Ajustes del Sistema.";
+"macConfirmAndQuitInfoWithActiveTunnel (%@)" = "Si cierras el gestor de túneles, The Old VPN App seguirá disponible desde el icono de la barra de menús.\n\nTen en cuenta que si sales completamente de The Old VPN App, el túnel activo ('%@') seguirá activo hasta que lo desactives desde esta aplicación o desde el panel Red de Ajustes del Sistema.";
+"macConfirmAndQuitInfoWithMultipleActiveTunnels (%@)" = "Si cierras el gestor de túneles, The Old VPN App seguirá disponible desde el icono de la barra de menús.\n\nTen en cuenta que si sales completamente de The Old VPN App, los túneles activos ('%@') seguirán activos hasta que los desactives desde esta aplicación o desde el panel Red de Ajustes del Sistema.";
 "macAppStoreUpdatingAlertInfoWithOnDemand (%@)" = "Desactiva el modo bajo demanda del túnel ‘%@’, desactívalo y continúa con la actualización en la App Store.";
 "macAppStoreUpdatingAlertInfoWithoutOnDemand (%@)" = "Desactiva el túnel ‘%@’ y continúa con la actualización en la App Store.";
 "macAppStoreUpdatingAlertInfoWithOnDemandMultiple (%@)" = "Desactiva el modo bajo demanda de los túneles ‘%@’, desactiva todos los túneles activos y continúa con la actualización en la App Store.";
@@ -454,6 +448,40 @@
 "macMenuLanguage" = "Idioma";
 "macMenuLanguageSystem" = "Predeterminado del sistema";
 "macAlertLanguageChangedTitle" = "Idioma cambiado";
-"macAlertLanguageChangedInfo" = "Hay que reiniciar WireGuard para usar el nuevo idioma. Los túneles activos seguirán conectados.";
+"macAlertLanguageChangedInfo" = "Hay que reiniciar The Old VPN App para usar el nuevo idioma. Los túneles activos seguirán conectados.";
 "macAlertLanguageRelaunchNow" = "Reiniciar ahora";
 "macAlertLanguageRelaunchLater" = "Más tarde";
+
+// Domains of the tunnel's DNS, renewal of a configuration, several tunnels
+
+"tunnelInterfaceDNSMatchDomains" = "Dominios para el DNS";
+"tunnelInterfaceRenewalURL" = "Página de renovación";
+"tunnelsListDisconnectAllButtonTitle" = "Desconectar todos";
+"tunnelsListReconnectButtonTitle" = "Reconectar";
+"settingsOnDemandFooter" = "Se aplica a todos los túneles que estén activados.";
+"openRenewalPageButtonTitle" = "Obtener nueva configuración…";
+"editWithFieldsButtonTitle" = "Editar con campos";
+"editAsTextButtonTitle" = "Editar como texto";
+"updateKeysButtonTitle" = "Actualizar claves desde el portapapeles";
+"alertUpdateKeysDoneTitle" = "Claves actualizadas";
+"alertUpdateKeysDoneMessage" = "Se han actualizado la clave privada, la clave precompartida y las direcciones. El portapapeles ya no las contiene.";
+"alertUpdateKeysFailedTitle" = "Claves no actualizadas";
+"alertUpdateKeysNotAConfigurationMessage" = "Copia la nueva configuración completa, desde [Interface] hasta la última línea, e inténtalo de nuevo.";
+"alertUpdateKeysDifferentServerMessage" = "La configuración del portapapeles es para otro servidor: las claves públicas de los pares no coinciden. Impórtala como un túnel nuevo.";
+"alertUpdateKeysSameKeysMessage" = "La configuración del portapapeles tiene la clave privada que este túnel ya usa.";
+"alertInvalidInterfaceMessageRenewalURLInvalid" = "La página de renovación debe ser una dirección web que empiece por https://, sin nombre de usuario y sin ‘#’";
+"macMenuActivatePrevious (%@)" = "Activar los anteriores: %@";
+"macExportCommentOutForkKeys" = "Convertir en comentarios los ajustes que rechaza la app oficial de WireGuard";
+"macExportCommentOutForkKeysTooltip" = "Las apps oficiales de WireGuard y wg-quick rechazan los archivos que contienen DNSMatchDomains o una sección [Tunnel]. Sin DNSMatchDomains, todas las consultas DNS van a los servidores DNS del túnel.";
+"macSelectedTunnels (%d)" = "%d túneles seleccionados";
+"macButtonActivateSelected" = "Activar seleccionados";
+"macButtonDeactivateSelected" = "Desactivar seleccionados";
+"macButtonDeleteSelected" = "Eliminar seleccionados";
+"macAlertMultipleTunnelSections" = "La configuración solo puede tener una sección ‘Tunnel’.";
+"macAlertUnrecognizedTunnelKey (%@)" = "La sección Tunnel contiene la clave no reconocida ‘%@’";
+"macAlertInfoUnrecognizedTunnelKey" = "La clave válida es: ‘RenewalURL’.";
+"macAlertRenewalURLInvalid (%@)" = "La página de renovación ‘%@’ no es válida.";
+"macAlertDNSMatchDomainsWithoutServerTitle" = "DNSMatchDomains no tiene efecto sin un servidor DNS";
+"macAlertDNSMatchDomainsWithoutServerMessage" = "El túnel se ha guardado. Para resolver estos dominios a través del túnel, añade la dirección de un servidor DNS a la entrada DNS del túnel, p. ej.: 'DNS = 10.0.0.53'";
+"macToolTipOpenRenewalPage (%@)" = "Abrir %@ en el navegador";
+"macToolTipUpdateKeys" = "Copia antes la nueva configuración completa del mismo servidor. Actualiza la clave privada, la clave precompartida y las direcciones, y conserva todos los demás ajustes.";
