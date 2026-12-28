@@ -105,11 +105,19 @@ class TunnelsManager {
         }
     }
 
+    /// Saved tunnels whose configuration could not be read at launch, for example
+    /// because the keychain was locked. They stay saved, so that the next launch
+    /// tries again and does not delete their keys.
+    private var unreadableTunnels: [(name: String, reference: Data)] = []
+
     private func saveTunnels() {
-        let entries: [[String: Any]] = tunnels.filter { $0.isTunnelAvailableToUser }.compactMap { tunnel in
+        var entries: [[String: Any]] = tunnels.filter { $0.isTunnelAvailableToUser }.compactMap { tunnel in
             guard let reference = tunnel.tunnelProvider.protocolConfiguration?.passwordReference else { return nil }
             return ["name": tunnel.name, "reference": reference]
         }
+        // A new tunnel of the same name replaces the unreadable one.
+        unreadableTunnels.removeAll { unreadable in tunnels.contains { $0.name == unreadable.name } }
+        entries += unreadableTunnels.map { ["name": $0.name, "reference": $0.reference] }
         UserDefaults.standard.set(entries, forKey: TunnelsManager.savedTunnelsKey)
     }
 
@@ -123,6 +131,7 @@ class TunnelsManager {
                   let tunnelConfiguration = try? TunnelConfiguration(fromWgQuickConfig: wgQuickConfig, called: name),
                   let proto = NETunnelProviderProtocol(tunnelConfiguration: tunnelConfiguration, passwordReference: reference) else {
                 wg_log(.error, message: "Unable to read the configuration of tunnel '\(name)', which has no VPN entry")
+                unreadableTunnels.append((name: name, reference: reference))
                 continue
             }
             wg_log(.info, message: "Tunnel '\(name)' has no VPN entry")
