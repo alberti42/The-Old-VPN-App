@@ -393,7 +393,10 @@
 "macExportCommentOutForkKeys" = "Comment out settings that the official WireGuard rejects";
 "macExportCommentOutForkKeysTooltip" = "The official WireGuard apps and wg-quick reject files that contain DNSMatchDomains or a [Tunnel] section. Without DNSMatchDomains, all DNS queries go to the tunnel's DNS servers.";
 
-"macButtonDeleteTunnels (%d)" = "Delete %d tunnels";
+"macSelectedTunnels (%d)" = "%d tunnels selected";
+"macButtonActivateSelected" = "Activate Selected";
+"macButtonDeactivateSelected" = "Deactivate Selected";
+"macButtonDeleteSelected" = "Delete Selected";
 
 "macButtonEdit" = "Edit";
 

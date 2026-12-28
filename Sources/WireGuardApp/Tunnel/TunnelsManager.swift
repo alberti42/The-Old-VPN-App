@@ -598,11 +598,31 @@ class TunnelsManager {
     }
 
     func startActivationOfPreviousTunnels() {
-        for tunnel in previousTunnels {
+        switchOn(previousTunnels)
+    }
+
+    /// Switches on those of the tunnels that are off. For a tunnel with
+    /// on-demand rules, this enables on-demand activation.
+    func switchOn(_ tunnels: [TunnelContainer]) {
+        for tunnel in tunnels where self.tunnels.contains(tunnel) && tunnel.canBeSwitchedOn {
             if tunnel.hasOnDemandRules {
                 setOnDemandEnabled(true, on: tunnel) { _ in }
             } else {
                 startActivation(of: tunnel)
+            }
+        }
+    }
+
+    /// Switches off those of the tunnels that are on. On-demand activation is
+    /// disabled first, because macOS would otherwise start the tunnel again.
+    func switchOff(_ tunnels: [TunnelContainer]) {
+        for tunnel in tunnels where self.tunnels.contains(tunnel) && tunnel.canBeSwitchedOff {
+            if tunnel.isActivateOnDemandEnabled {
+                setOnDemandEnabled(false, on: tunnel) { [weak self] error in
+                    if error == nil { self?.startDeactivation(of: tunnel) }
+                }
+            } else {
+                startDeactivation(of: tunnel)
             }
         }
     }
@@ -810,6 +830,14 @@ class TunnelContainer: NSObject {
     /// then a disabled entry that is not saved: switching the tunnel on, or
     /// editing it, enables and saves it.
     fileprivate var hasVPNEntry = true
+
+    var canBeSwitchedOn: Bool {
+        return isTunnelAvailableToUser && (hasOnDemandRules ? !isActivateOnDemandEnabled : status == .inactive)
+    }
+
+    var canBeSwitchedOff: Bool {
+        return isTunnelAvailableToUser && (isActivateOnDemandEnabled || (status != .inactive && status != .deactivating))
+    }
 
     var isTunnelAvailableToUser: Bool {
         return (tunnelProvider.protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration?["UID"] as? uid_t == getuid()
