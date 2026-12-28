@@ -34,7 +34,7 @@ It was called "WireGuard Fork" until version 2.2.0-beta.1, and was renamed at th
 
 ## Releases and updates
 
-**Check for Updates…** in the app's menu checks at once. **Notify on New Updates**, off by default, makes the app check once a week and tell you when it finds an update. The app installs an update only when you click **Install Update**. It verifies every update with the EdDSA key built into the app before installing it, and then asks macOS to replace the system extension.
+**Check for Updates…** in the app's menu checks at once. **Notify on New Updates**, off by default, makes the app check once a week and tell you when it finds an update. The app installs an update only when you click **Install Update**. Before installing an update, Sparkle checks its EdDSA signature against the key built into the app; if that key was replaced, the update must have a valid signature of its new key and be signed with the same Developer ID. The app then asks macOS to replace the system extension.
 
 Above the release notes, the update window reminds you to review the update before installing it, with links to its commits on GitHub, to the review issue, to its release page, and to "Verifying a download".
 
@@ -62,7 +62,7 @@ A VPN app handles your private keys and your traffic, so check that the app you 
      --source-ref refs/tags/v2.2.0
    ```
 
-   It fails unless the ZIP was built by that workflow from that tag. With `--format json`, it prints the commit (`sourceRepositoryDigest`) and the workflow run (`runInvocationURI`); the source of that commit is the source of your download.
+   It fails unless the ZIP was built by that workflow from that tag. A tag can be moved to another commit afterwards: to check the commit too, add `--source-digest` with its full hash. With `--format json`, it prints the commit (`sourceRepositoryDigest`) and the workflow run (`runInvocationURI`); the source of that commit is the source of your download.
 
    The attestations of the releases up to `v2.2.0-beta.1` contain the earlier name of this repository. For them, replace `alberti42/The-Old-VPN-App` with `alberti42/wireguard-apple` in both places, and the ZIP name with `WireGuard-Fork.zip`.
 
@@ -78,7 +78,7 @@ The [Verify Published Release](https://github.com/alberti42/The-Old-VPN-App/acti
 
 ## Reviewing the code
 
-Independent reviews of the source let people trust what they download. If you review a release, write your review in a gist of your own, starting from the template, which you can copy from https://raw.githubusercontent.com/alberti42/The-Old-VPN-App/main/docs/review-template.md, with the full commit hash you reviewed, and link it in an issue with the [Review template](https://github.com/alberti42/The-Old-VPN-App/issues/new?template=review.md). The checks above tie a download to the commit you reviewed. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) explains, not in a review.
+Independent reviews of the source let people trust what they download. If you review a release, write your review in a gist of your own, starting from the template, which you can copy from https://raw.githubusercontent.com/alberti42/The-Old-VPN-App/main/docs/review-template.md, with the full commit hash you reviewed, and link it in an issue with the [Review template](https://github.com/alberti42/The-Old-VPN-App/issues/new?template=review.md). With `--source-digest`, the checks above tie a download to the commit you reviewed. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) explains, not in a review.
 
 ### Independent reviews
 
@@ -90,7 +90,7 @@ Each review is kept by its author, in their own gist.
 
 ## What the fork changes
 
-- **Tunnels inside another VPN.** The tunnel's UDP socket follows the routing table: before sending, the extension asks the kernel which interface the routing table chooses for the endpoint and binds the socket to that interface. A WireGuard server that is reachable only through another VPN, for example a full-tunnel eduVPN, then answers. Upstream's app sends the packets through the physical interface, past the other VPN.
+- **Tunnels inside another VPN.** The tunnel's UDP socket follows the routing table: before sending, the extension asks the kernel which interface the routing table chooses for the endpoint and binds the socket to that interface. A WireGuard server that is reachable only through another VPN, for example a full-tunnel eduVPN, then answers. Upstream's app sends the packets through the physical interface, past the other VPN. This app does the same if the tunnel's own `AllowedIPs` cover its endpoint, for example with `0.0.0.0/0`.
 - **System extension.** Apple allows a VPN distributed outside the App Store only as a system extension. The app installs it at launch; allow it once in System Settings → General → Login Items & Extensions → Network Extensions. macOS installs it only from an app in /Applications.
 - **Its own bundle ID**, `io.alberti42.wireguard.macos`. The app does not see the tunnels of the App Store's WireGuard: import them again. Do not activate the same tunnel in both apps at once.
 
