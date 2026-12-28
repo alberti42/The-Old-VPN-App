@@ -23,7 +23,7 @@ class Keychain {
         return String(data: data, encoding: String.Encoding.utf8)
     }
 
-    static func makeReference(containing value: String, called name: String, previouslyReferencedBy oldRef: Data? = nil) -> Data? {
+    static func makeReference(containing value: String, called name: String) -> Data? {
         var ret: OSStatus
         guard var bundleIdentifier = Bundle.main.bundleIdentifier else {
             wg_log(.error, staticMessage: "Unable to determine bundle identifier")
@@ -73,9 +73,6 @@ class Keychain {
         if ret != errSecSuccess || ref == nil {
             wg_log(.error, message: "Unable to add config to keychain: \(ret)")
             return nil
-        }
-        if let oldRef = oldRef {
-            deleteReference(called: oldRef)
         }
         return ref as? Data
     }

@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - When several tunnels start or stop at the same moment, the extension no longer risks a crash that disconnects all of them. The tunnels shared data in the Go bridge without a lock, and wrote their log through an object that could be gone.
 - Texts that this fork added, and that are not translated, appear in English instead of as internal names such as `tunnelInterfaceDNSMatchDomains`.
 - A tunnel stays in the app, with its keys, when its VPN entry is deleted in System Settings. The app creates the entry again when you switch the tunnel on. Before, the app dropped the tunnel, and its next launch deleted the keys.
+- A tunnel keeps its keys when macOS refuses to save a change to it, or to delete it. Before, the app deleted the old keychain entry first, and the tunnel was gone at the next launch.
 - The app also deletes the keys of deleted tunnels, and replaced keys, from the keychain if it saved them under another file name, such as `WireGuard Fork.app`. Before, macOS refused to delete them, and they stayed there. The app deletes those that earlier versions left at its next launch.
 
 ## [2.2.0] - 2026-12-22
