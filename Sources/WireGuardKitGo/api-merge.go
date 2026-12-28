@@ -55,7 +55,7 @@ func wgMergeOpen(tunFd int32, addresses, dns *C.char) int32 {
 	host, err := tun.CreateTUNFromFile(os.NewFile(uintptr(fd), "/dev/tun"), 0)
 	if err != nil {
 		logger.Errorf("Unable to create new tun device from fd: %v", err)
-		unix.Close(fd)
+		// CreateTUNFromFile has closed fd.
 		return -1
 	}
 	// Nothing else reads the events, and the device waits until they are read.
@@ -120,14 +120,11 @@ func wgMergeAdd(handle int32, name, addresses, dns, matchDomains, settings *C.ch
 		return -1
 	}
 	logger.Verbosef("Device started on the shared interface %s", merger.ifName)
-	var i int32
-	for ; ; i++ {
-		if _, exists := tunnelHandles[i]; !exists {
-			break
-		}
+	tunnel := addTunnel(tunnelHandle{dev, logger})
+	if tunnel == -1 {
+		dev.Close()
 	}
-	tunnelHandles[i] = tunnelHandle{dev, logger}
-	return i
+	return tunnel
 }
 
 // wgMergeClose closes the shared device. Turn off its tunnels first.
