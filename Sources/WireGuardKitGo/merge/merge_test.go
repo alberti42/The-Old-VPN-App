@@ -492,8 +492,141 @@ func TestDNSSameServer(t *testing.T) {
 	for i, name := range []string{"www.a.example", "www.b.example"} {
 		buf := make([]byte, 2048)
 		pkt := buf[:putUDP(buf, netip.MustParseAddrPort("10.9.0.1:6000"), netip.MustParseAddrPort("10.0.0.53:53"), 1, query(1, name))]
-		if got := m.redirectQuery(pkt); got != m.members[i] {
+		if got, _ := m.redirectQuery(pkt); got != m.members[i] {
 			t.Errorf("%s went to the wrong member", name)
 		}
+	}
+}
+
+// two starts a Merger with the tunnels office, which has the host's address
+// and DNS server, and lab, whose match domain is lab.internal.
+func two(t *testing.T, hostDNS string, office, lab Config) (host *tuntest.ChannelTUN, m *Merger, o, l *Member) {
+	host = tuntest.NewChannelTUN()
+	m = New(host.TUN(), office.Addresses, []netip.Addr{netip.MustParseAddr(hostDNS)})
+	t.Cleanup(func() { m.Close() })
+	lab.MatchDomains = []string{"lab.internal"}
+	lab.Priority = 1
+	return host, m, m.Add(office, &siteBind{}), m.Add(lab, &siteBind{})
+}
+
+func addrs(ss ...string) (out []netip.Addr) {
+	for _, s := range ss {
+		out = append(out, netip.MustParseAddr(s))
+	}
+	return
+}
+
+func udpPacket(from, to string, payload []byte) []byte {
+	buf := make([]byte, 2048)
+	return buf[:putUDP(buf, netip.MustParseAddrPort(from), netip.MustParseAddrPort(to), 1, payload)]
+}
+
+func queued(member *Member) []byte {
+	select {
+	case p := <-member.toWG:
+		return p.buf[:p.n]
+	case <-time.After(300 * time.Millisecond):
+		return nil
+	}
+}
+
+// fromTunnel passes a decrypted packet of member on, and returns what the host gets.
+func fromTunnel(t *testing.T, host *tuntest.ChannelTUN, m *Merger, member *Member, pkt []byte) []byte {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() {
+		_, err := m.receive(member, append(make([]byte, readOffset), pkt...), readOffset)
+		done <- err
+	}()
+	select {
+	case got := <-host.Inbound:
+		return got
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case got := <-host.Inbound:
+			return got
+		case <-time.After(50 * time.Millisecond):
+			return nil
+		}
+	}
+}
+
+// The DNS server of a match domain can be reachable only through another tunnel.
+func TestDNSServerBehindOtherTunnel(t *testing.T) {
+	for _, server := range []string{"10.20.0.53", "10.20.0.54"} { // the one that iOS asks, and another one
+		host, m, office, lab := two(t, "10.20.0.53",
+			Config{Addresses: addrs("10.20.0.4"), AllowedIPs: pfx("10.20.0.0/16"), DNS: addrs("10.20.0.53")},
+			Config{Addresses: addrs("10.30.0.115"), AllowedIPs: pfx("10.30.0.0/24"), DNS: addrs(server)})
+		host.Outbound <- udpPacket("10.20.0.4:6000", "10.20.0.53:53", query(1, "vault.lab.internal"))
+		pkt := queued(office)
+		if pkt == nil || queued(lab) != nil {
+			t.Fatalf("%s: the query did not go through the tunnel that routes to the server", server)
+		}
+		if from, to, _, _ := parseUDP(pkt); to.Addr().String() != server || from.Addr().String() != "10.20.0.4" || !checksumsValid(pkt) {
+			t.Fatalf("%s: query %v -> %v", server, from, to)
+		}
+		answer := query(1, "vault.lab.internal")
+		answer[2] |= 0x80
+		got := fromTunnel(t, host, m, office, udpPacket(server+":53", "10.20.0.4:6000", answer))
+		if from, _, _, ok := parseUDP(got); !ok || from.String() != "10.20.0.53:53" {
+			t.Fatalf("%s: answer from %v", server, from)
+		}
+	}
+}
+
+// Without a server that it can go to, a query must not reach another tunnel.
+func TestDNSNotSentToOtherTunnel(t *testing.T) {
+	host, m, office, lab := two(t, "fd20::53",
+		Config{Addresses: addrs("10.20.0.4", "fd20::4"), AllowedIPs: pfx("0.0.0.0/0", "::/0"), DNS: addrs("fd20::53")},
+		Config{Addresses: addrs("10.30.0.115"), AllowedIPs: pfx("10.30.0.0/24"), DNS: addrs("10.30.0.53")})
+	host.Outbound <- udpPacket("[fd20::4]:6000", "[fd20::53]:53", query(1, "vault.lab.internal"))
+	if queued(office) != nil || queued(lab) != nil || m.Stats().DNSDropped != 1 {
+		t.Fatalf("query for a private name was not dropped: %+v", m.Stats())
+	}
+	host.Outbound <- udpPacket("[fd20::4]:6000", "[fd20::53]:53", query(2, "example.com"))
+	if queued(office) == nil {
+		t.Fatal("query for another name was dropped")
+	}
+}
+
+// The server of a tunnel must not send packets from the network of another tunnel.
+func TestSourceOfOtherTunnel(t *testing.T) {
+	host, m, office, wide := two(t, "10.20.0.53",
+		Config{Addresses: addrs("10.20.0.4"), AllowedIPs: pfx("10.20.0.0/16"), DNS: addrs("10.20.0.53")},
+		Config{Addresses: addrs("10.8.0.2"), AllowedIPs: pfx("0.0.0.0/0")})
+	for _, to := range []string{"10.8.0.2:5555", "10.20.0.4:5555"} {
+		if got := fromTunnel(t, host, m, wide, udpPacket("10.20.0.53:53", to, []byte("forged"))); got != nil {
+			t.Errorf("forged packet to %s reached the host", to)
+		}
+	}
+	if m.Stats().WrongSource != 2 {
+		t.Errorf("%+v", m.Stats())
+	}
+	if fromTunnel(t, host, m, wide, udpPacket("192.0.2.1:53", "10.8.0.2:5555", []byte("x"))) == nil {
+		t.Error("packet of the wide tunnel dropped")
+	}
+	if fromTunnel(t, host, m, office, udpPacket("10.20.0.53:53", "10.20.0.4:5555", []byte("x"))) == nil {
+		t.Error("packet of the other tunnel dropped")
+	}
+}
+
+// Two tunnels with the same DNS server address: the answer comes from the one
+// that was asked, although the other one routes to that address.
+func TestDNSSameServerAnswer(t *testing.T) {
+	host, m, office, lab := two(t, "10.0.0.53",
+		Config{Addresses: addrs("10.20.0.4"), AllowedIPs: pfx("10.0.0.0/8"), DNS: addrs("10.0.0.53")},
+		Config{Addresses: addrs("10.30.0.115"), AllowedIPs: pfx("10.0.0.0/8"), DNS: addrs("10.0.0.53")})
+	host.Outbound <- udpPacket("10.20.0.4:6000", "10.0.0.53:53", query(3, "vault.lab.internal"))
+	if queued(lab) == nil || queued(office) != nil {
+		t.Fatal("query not sent to the tunnel of the match domain")
+	}
+	answer := query(3, "vault.lab.internal")
+	answer[2] |= 0x80
+	got := fromTunnel(t, host, m, lab, udpPacket("10.0.0.53:53", "10.30.0.115:6000", answer))
+	if from, to, _, ok := parseUDP(got); !ok || from.String() != "10.0.0.53:53" || to.String() != "10.20.0.4:6000" {
+		t.Fatalf("answer %v -> %v", from, to)
 	}
 }

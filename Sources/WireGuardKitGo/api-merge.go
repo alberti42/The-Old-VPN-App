@@ -114,7 +114,11 @@ func wgMergeAdd(handle int32, name, addresses, dns, matchDomains, settings *C.ch
 		dev.Close() // also removes the member
 		return -1
 	}
-	dev.Up()
+	if err := dev.Up(); err != nil { // for example, two tunnels with the same ListenPort
+		logger.Errorf("Unable to start the device: %v", err)
+		dev.Close()
+		return -1
+	}
 	logger.Verbosef("Device started on the shared interface %s", merger.ifName)
 	var i int32
 	for ; ; i++ {
@@ -147,6 +151,6 @@ func wgMergeStats(handle int32) *C.char {
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
 	s := merger.Stats()
-	return C.CString(fmt.Sprintf("dropped: %d without route, %d without address, %d because of a full queue; DNS: %d queries redirected, %d answered; Go memory: %.1f MB in use, %.1f MB from the system",
-		s.NoRoute, s.NoAddress, s.QueueFull, s.DNSRedirected, s.DNSAnswered, float64(mem.HeapAlloc)/1e6, float64(mem.Sys-mem.HeapReleased)/1e6))
+	return C.CString(fmt.Sprintf("dropped: %d without route, %d without address, %d because of a full queue, %d with the source of another tunnel; DNS: %d queries redirected, %d answered, %d dropped; Go memory: %.1f MB in use, %.1f MB from the system",
+		s.NoRoute, s.NoAddress, s.QueueFull, s.WrongSource, s.DNSRedirected, s.DNSAnswered, s.DNSDropped, float64(mem.HeapAlloc)/1e6, float64(mem.Sys-mem.HeapReleased)/1e6))
 }
