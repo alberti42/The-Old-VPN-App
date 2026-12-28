@@ -155,7 +155,9 @@ class LanguageMenu: NSObject {
         guard UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "")?[Self.appleLanguagesKey] != nil else {
             return nil
         }
-        return (UserDefaults.standard.array(forKey: Self.appleLanguagesKey) as? [String])?.first
+        guard let preferred = UserDefaults.standard.array(forKey: Self.appleLanguagesKey) as? [String] else { return nil }
+        // System Settings stores codes with a region, such as es-ES, which the app shows in es.
+        return Bundle.preferredLocalizations(from: availableLanguages.map { $0.code }, forPreferences: preferred).first
     }
 
     func makeMenu() -> NSMenu {
