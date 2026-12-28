@@ -64,10 +64,11 @@ type Config struct {
 }
 
 // Stats counts the packets that a Merger dropped, and the DNS queries that it
-// sent to another server than the host asked, with their answers.
+// sent to another server than the host asked, with their answers. WrongSource
+// counts packets from a tunnel whose source belongs to another tunnel.
 type Stats struct {
-	NoRoute, NoAddress, QueueFull uint64
-	DNSRedirected, DNSAnswered    uint64
+	NoRoute, NoAddress, QueueFull, WrongSource uint64
+	DNSRedirected, DNSAnswered, DNSDropped     uint64
 }
 
 type route struct {
@@ -129,6 +130,7 @@ func (m *Merger) Close() error { return m.host.Close() }
 func (m *Merger) Stats() Stats {
 	return Stats{
 		NoRoute: atomic.LoadUint64(&m.stats.NoRoute), NoAddress: atomic.LoadUint64(&m.stats.NoAddress), QueueFull: atomic.LoadUint64(&m.stats.QueueFull),
+		WrongSource: atomic.LoadUint64(&m.stats.WrongSource), DNSDropped: atomic.LoadUint64(&m.stats.DNSDropped),
 		DNSRedirected: atomic.LoadUint64(&m.stats.DNSRedirected), DNSAnswered: atomic.LoadUint64(&m.stats.DNSAnswered),
 	}
 }
@@ -234,7 +236,10 @@ func (m *Merger) readHost() {
 		if !ok {
 			continue
 		}
-		member := m.redirectQuery(pkt)
+		member, drop := m.redirectQuery(pkt)
+		if drop {
+			continue
+		}
 		if member == nil {
 			m.mu.RLock()
 			member = m.lookup(dst, nil)
@@ -267,24 +272,39 @@ func (m *Merger) enqueue(queue chan packet, p packet) {
 	}
 }
 
-// receive handles a decrypted packet of member.
+// receive handles a decrypted packet of member. WireGuard has checked that its
+// source is in the allowed IPs of the member. Another member can have more
+// specific ones that contain it: then the packet is dropped, because the server
+// of one tunnel must not speak for the network of another.
 func (m *Merger) receive(member *Member, buf []byte, offset int) (int, error) {
 	pkt := buf[offset:]
 	dst, ok := packetAddr(pkt, false)
 	if !ok {
 		return len(pkt), nil
 	}
-	if own := member.addr(dst.Is4()); dst == own {
+	isAnswer := false
+	own := member.addr(dst.Is4())
+	if dst == own {
 		if from, to, payload, ok := parseUDP(pkt); ok {
 			if inner := m.socket(member, to.Port()); inner != nil {
 				inner.deliver(from, payload)
 				return len(pkt), nil
 			}
 		}
-		m.restoreAnswer(member, pkt)
-		if host := m.hostAddr(dst.Is4()); host.IsValid() && host != own {
-			rewriteAddr(pkt, false, host)
+		isAnswer = m.restoreAnswer(member, pkt)
+	}
+	if !isAnswer {
+		src, _ := packetAddr(pkt, true)
+		m.mu.RLock()
+		router := m.lookup(src, nil)
+		m.mu.RUnlock()
+		if router != member {
+			atomic.AddUint64(&m.stats.WrongSource, 1)
+			return len(pkt), nil
 		}
+	}
+	if host := m.hostAddr(dst.Is4()); dst == own && host.IsValid() && host != own {
+		rewriteAddr(pkt, false, host)
 	}
 	return m.host.Write(buf, offset)
 }

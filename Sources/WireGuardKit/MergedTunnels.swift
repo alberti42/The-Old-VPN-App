@@ -77,7 +77,9 @@ extension TunnelConfiguration {
     /// match domains of all; the Go bridge sends each query to the servers of
     /// the tunnel that has the match domain. The one tunnel is one without match
     /// domains, whose servers resolve all names, or else the first to start.
-    /// Its servers are left out if another tunnel has none of their IP version.
+    /// Its servers are left out if another tunnel has none of their IP version,
+    /// unless no server would be left: the Go bridge then drops the queries for
+    /// the match domains of the other tunnel.
     static func sharingInterface(_ all: [TunnelConfiguration]) -> TunnelConfiguration {
         let addresses = all.flatMap { $0.interface.addresses }
         var shared = all[0].interface
