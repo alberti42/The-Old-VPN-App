@@ -17,22 +17,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - In the Manage Tunnels window, the button that activates a tunnel is at the bottom, next to the other buttons, instead of between the fields of the interface.
 - Exported tunnels and logs are saved as `tunnels-export.zip` and `vpn-log-….txt` instead of `wireguard-export.zip` and `wireguard-log-….txt`.
+- The keychain entries of the tunnels are called `The Old VPN App: ` plus the name of the tunnel, instead of `WireGuard Tunnel: ` plus the name. The app renames existing entries at its next launch.
 
 ### Fixed
 
 - The app keeps the comments, the blank lines and the order of the lines in a configuration when you import, edit or export it, or update its keys. Before, it removed the comments. When a value changes, it rewrites only the lines of that value. If only comments change, an active tunnel keeps running.
 - Texts that this fork added, and that are not translated, appear in English instead of as internal names such as `tunnelInterfaceDNSMatchDomains`.
-
-### Fixed
-
 - A tunnel stays in the app, with its keys, when its VPN entry is deleted in System Settings. The app creates the entry again when you switch the tunnel on. Before, the app dropped the tunnel, and its next launch deleted the keys.
-
-### Changed
-
-- The keychain entries of the tunnels are called `The Old VPN App: ` plus the name of the tunnel, instead of `WireGuard Tunnel: ` plus the name. The app renames existing entries at its next launch.
-
-### Fixed
-
 - The app also deletes the keys of deleted tunnels, and replaced keys, from the keychain if it saved them under another file name, such as `WireGuard Fork.app`. Before, macOS refused to delete them, and they stayed there. The app deletes those that earlier versions left at its next launch.
 
 ## [2.2.0] - 2026-12-22
