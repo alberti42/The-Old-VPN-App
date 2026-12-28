@@ -16,6 +16,8 @@ This is a continuation of [wireguard-apple](https://git.zx2c4.com/wireguard-appl
 > 3. macOS asks you to allow the network extension. Allow it in System Settings → General → Login Items & Extensions → Network Extensions.
 > 4. Click the app's icon in the menu bar, choose **Import Tunnel(s) from File…**, and select the `.conf` file that you got from your VPN provider or administrator.
 >
+> Configurations are imported just as in the original WireGuard app, and the same files work. To take over your tunnels from it, choose **Export Tunnels to Zip…** in its menu, and import the ZIP file here.
+>
 > If you already use the app, also under its earlier name WireGuard Fork, choose **Check for Updates…** in its menu instead.
 
 <img src="docs/manage-tunnels.png" width="729" alt="The Manage Tunnels window with three split tunnels active at the same time; keys and addresses are covered">
