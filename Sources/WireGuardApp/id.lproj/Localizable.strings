@@ -20,7 +20,7 @@
 
 // Tunnels list menu
 
-"addTunnelMenuHeader" = "Tambahkan tunnel Wireguard";
+"addTunnelMenuHeader" = "Tambahkan tunnel";
 "addTunnelMenuImportFile" = "Tambahkan dari file yang sudah ada";
 "addTunnelMenuQRCode" = "Tambahkan dengan memindai QR code";
 "addTunnelMenuFromScratch" = "Buat dari awal";

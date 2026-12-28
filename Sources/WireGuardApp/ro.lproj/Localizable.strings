@@ -20,7 +20,7 @@
 
 // Tunnels list menu
 
-"addTunnelMenuHeader" = "Adaugă un nou tunel WireGuard";
+"addTunnelMenuHeader" = "Adaugă un nou tunel";
 "addTunnelMenuImportFile" = "Creare din fișier sau arhivă";
 "addTunnelMenuQRCode" = "Creare din cod QR";
 "addTunnelMenuFromScratch" = "Creare de la zero";

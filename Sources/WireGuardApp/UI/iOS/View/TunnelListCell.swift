@@ -13,7 +13,7 @@ class TunnelListCell: UITableViewCell {
             }
             // Bind to the tunnel's status
             update(from: tunnel, animated: false)
-            statusObservationToken = tunnel?.observe(\.status) { [weak self] tunnel, _ in
+            statusObservationToken = tunnel?.observe(\.displayedStatus) { [weak self] tunnel, _ in
                 self?.update(from: tunnel, animated: true)
             }
             // Bind to tunnel's on-demand settings
@@ -123,7 +123,7 @@ class TunnelListCell: UITableViewCell {
             reset(animated: animated)
             return
         }
-        let status = tunnel.status
+        let status = tunnel.displayedStatus
         let isOnDemandEngaged = tunnel.isActivateOnDemandEnabled
 
         let shouldSwitchBeOn = ((status != .deactivating && status != .inactive) || isOnDemandEngaged)

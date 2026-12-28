@@ -122,3 +122,40 @@ extension NETunnelProviderProtocol {
         return false
     }
 }
+
+#if os(iOS)
+/// The tunnels that run together with a tunnel. iOS allows one active VPN at a
+/// time, so the extension runs them behind the interface of that tunnel.
+enum CompanionTunnels {
+    /// The state of a companion, which the extension reports.
+    struct State: Codable {
+        let passwordReference: Data
+        let settings: String? // as returned by wgGetConfig
+    }
+
+    /// The message to the extension that asks for the states.
+    static let statesMessage = Data([1])
+
+    /// Saves the keychain references of the companions of each tunnel, by
+    /// its own reference. The extension also reads them when iOS starts it.
+    static func save(_ references: [Data: [Data]]) {
+        guard let url = FileManager.companionTunnelsFileURL else { return }
+        let entries = Dictionary(uniqueKeysWithValues: references.map { ($0.key.base64EncodedString(), $0.value) })
+        guard entries != load(from: url) else { return }
+        do {
+            try PropertyListEncoder().encode(entries).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        } catch {
+            wg_log(.error, message: "Unable to save the companion tunnels: \(error.localizedDescription)")
+        }
+    }
+
+    static func references(for passwordReference: Data) -> [Data] {
+        guard let url = FileManager.companionTunnelsFileURL else { return [] }
+        return load(from: url)?[passwordReference.base64EncodedString()] ?? []
+    }
+
+    private static func load(from url: URL) -> [String: [Data]]? {
+        return (try? Data(contentsOf: url)).flatMap { try? PropertyListDecoder().decode([String: [Data]].self, from: $0) }
+    }
+}
+#endif
