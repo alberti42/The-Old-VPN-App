@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- For a tunnel with on-demand rules, the button is called **Deactivate** instead of **Disable On-Demand and Deactivate**, **Pause On-Demand** instead of **Disable On-Demand**, and **Resume On-Demand** instead of **Enable On-Demand**. It does the same as before: the rules stay in the settings of the tunnel.
+
 ### Fixed
 
 - On-demand activation works with a new or changed configuration. Before, macOS could not start such a tunnel until you had activated it once in the app, and kept trying many times a minute.

@@ -146,11 +146,11 @@ macOS can switch a tunnel on and off when the network changes, also when the app
 
 1. Activate the tunnel in the app, and check that it works.
 2. Click **Edit**. Next to **On-Demand**, select **Ethernet** and **Wi-Fi**, choose **Except these SSIDs**, and enter the name of the Wi-Fi network, followed by Return. An SSID is the name of a Wi-Fi network; upper and lower case matter.
-3. Click **Save**. If the button below the tunnel then says **Enable On-Demand**, click it.
+3. Click **Save**. If the button below the tunnel then says **Resume On-Demand**, click it.
 
 **Only these SSIDs** does the opposite: in Wi-Fi networks, the tunnel is on only in those you enter. The rules look only at the main network connection of the Mac. If that is Ethernet, the name of the Wi-Fi does not count: the tunnel is on if **Ethernet** is selected. While another VPN carries all traffic, such as NordVPN, that VPN is the main connection, and macOS does not switch the tunnel on.
 
-While on-demand activation is enabled, macOS switches the tunnel on again if you switch it off elsewhere, for example in System Settings. To switch it off yourself, click **Disable On-Demand and Deactivate**.
+While on-demand activation is enabled, macOS switches the tunnel on again if you switch it off elsewhere, for example in System Settings. To switch it off yourself, click **Deactivate** in the app. This also pauses the rules, until you click **Resume On-Demand**. The rules stay in the settings of the tunnel.
 
 ## The iOS app
 
