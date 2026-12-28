@@ -6,6 +6,129 @@
         <description>Updates of WireGuard Fork. .github/workflows/publish-release.yml adds an item for each published release.</description>
         <language>en</language>
         <item>
+            <title>2.3.0</title>
+            <pubDate>Mon, 28 Dec 2026 14:23:56 +0000</pubDate>
+            <sparkle:version>35</sparkle:version>
+            <sparkle:shortVersionString>2.3.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/alberti42/The-Old-VPN-App/releases/download/v2.3.0/The-Old-VPN-App.zip" length="5225409" type="application/octet-stream" sparkle:edSignature="sd3iyou0z2rWrrcRkAZJYHdDSWFFutwIaiC9IPKY5dXG/d8fo87MDLsdqRVzJL8i/+SsgA8WQJ4mFdvzIgurDQ=="/>
+        
+            <description sparkle:format="markdown"><![CDATA[
+### Added
+
+- In the menu bar, **Activate Previous** switches on the tunnels that ran last, and names them. It is shown when no tunnel is on.
+- In the Manage Tunnels window, **Activate Selected** and **Deactivate Selected** switch the selected tunnels on or off when you select more than one. For a tunnel with on-demand rules, they enable or disable on-demand activation.
+- `Scripts/firewall-exception.sh` adds an exception for your tunnels to the firewall of another VPN, such as NordVPN, and loads it again at every start of the Mac. [docs/firewall-exception.md](docs/firewall-exception.md) explains how to use it.
+- **Update keys from clipboard**, next to **Edit**: copy a new configuration from the same server, and the tunnel takes its private key, preshared keys and addresses, and keeps all other settings. It is meant for servers that issue a new configuration for each session, such as eduVPN. The app then clears the clipboard.
+- `RenewalURL` in the new section `[Tunnel]`: the address of the web page where you get a new configuration. The tunnel then has the button **Get new configuration…**, which opens the page in the browser. The official WireGuard apps, `wg-quick` and earlier versions of this fork reject files that contain this section; the export option **Comment out settings that the official WireGuard rejects** covers it.
+- The menu **Language** of the macOS app sets the language of the app without changing the language of the system ([#3](https://github.com/alberti42/The-Old-VPN-App/pull/3), by [@yoandysse](https://github.com/yoandysse)).
+
+### Changed
+
+- In the Manage Tunnels window, you can drag the divider next to the list of tunnels to make the list wider or narrower. The app remembers the width ([#3](https://github.com/alberti42/The-Old-VPN-App/pull/3), by [@yoandysse](https://github.com/yoandysse)).
+- In the Manage Tunnels window, the button that activates a tunnel is at the bottom, next to the other buttons, instead of between the fields of the interface.
+- Exported tunnels and logs are saved as `tunnels-export.zip` and `vpn-log-….txt` instead of `wireguard-export.zip` and `wireguard-log-….txt`.
+- The keychain entries of the tunnels are called `The Old VPN App: ` plus the name of the tunnel, instead of `WireGuard Tunnel: ` plus the name. The app renames existing entries at its next launch.
+
+### Fixed
+
+- The Spanish translation is complete, and its wrong texts are corrected ([#3](https://github.com/alberti42/The-Old-VPN-App/pull/3), by [@yoandysse](https://github.com/yoandysse)).
+- The app keeps the comments, the blank lines and the order of the lines in a configuration when you import, edit or export it, or update its keys. Before, it removed the comments. When a value changes, it rewrites only the lines of that value. If only comments change, an active tunnel keeps running.
+- When several tunnels start or stop at the same moment, the extension no longer risks a crash that disconnects all of them. The tunnels shared data in the Go bridge without a lock, and wrote their log through an object that could be gone.
+- Texts that this fork added, and that are not translated, appear in English instead of as internal names such as `tunnelInterfaceDNSMatchDomains`.
+- A tunnel stays in the app, with its keys, when its VPN entry is deleted in System Settings. The app creates the entry again when you switch the tunnel on. Before, the app dropped the tunnel, and its next launch deleted the keys.
+- A tunnel keeps its keys when macOS refuses to save a change to it, or to delete it. Before, the app deleted the old keychain entry first, and the tunnel was gone at the next launch.
+- The app also deletes the keys of deleted tunnels, and replaced keys, from the keychain if it saved them under another file name, such as `WireGuard Fork.app`. Before, macOS refused to delete them, and they stayed there. The app deletes those that earlier versions left at its next launch.
+
+### Security
+
+- Sparkle, which installs the updates, is version 2.11.1 instead of 2.10.0. It fixes [GHSA-rw5q-p75w-q253](https://github.com/sparkle-project/Sparkle/security/advisories/GHSA-rw5q-p75w-q253): code already running inside the sandboxed app could use Sparkle to leave the sandbox.
+
+## Commits since v2.2.0
+
+- [03e654b](https://github.com/alberti42/The-Old-VPN-App/commit/03e654b) Version bump to v2.3.0 (build 35)
+- [1871b5a](https://github.com/alberti42/The-Old-VPN-App/commit/1871b5a) fix(macos): keep the width of the tunnels list when another tunnel is selected
+- [667cbcc](https://github.com/alberti42/The-Old-VPN-App/commit/667cbcc) fix(macos): restore the width of the tunnels list when the window opens
+- [d68e53d](https://github.com/alberti42/The-Old-VPN-App/commit/d68e53d) docs(changelog): language menu, list width and Spanish translation
+- [badf61d](https://github.com/alberti42/The-Old-VPN-App/commit/badf61d) fix(macos): complete the Spanish texts and use the app's name
+- [caa20af](https://github.com/alberti42/The-Old-VPN-App/commit/caa20af) fix(macos): tick the language that System Settings chose
+- [10163ad](https://github.com/alberti42/The-Old-VPN-App/commit/10163ad) docs: improved download instructions
+- [c162817](https://github.com/alberti42/The-Old-VPN-App/commit/c162817) App: es: translate the strings added in this fork
+- [410c541](https://github.com/alberti42/The-Old-VPN-App/commit/410c541) macOS: make removeButton lazy so its target is the view controller
+- [00a598b](https://github.com/alberti42/The-Old-VPN-App/commit/00a598b) App: fix SwiftLint warnings
+- [2dfac36](https://github.com/alberti42/The-Old-VPN-App/commit/2dfac36) macOS: add a language menu
+- [7c84fe3](https://github.com/alberti42/The-Old-VPN-App/commit/7c84fe3) App: es: complete and fix the Spanish translation
+- [b5c30f5](https://github.com/alberti42/The-Old-VPN-App/commit/b5c30f5) macOS: make the tunnels list resizable
+- [b192b5f](https://github.com/alberti42/The-Old-VPN-App/commit/b192b5f) docs: what the update and download checks prove, and a limit of nesting
+- [677a9e1](https://github.com/alberti42/The-Old-VPN-App/commit/677a9e1) docs(changelog): Sparkle 2.11.1
+- [9a94a84](https://github.com/alberti42/The-Old-VPN-App/commit/9a94a84) fix(release): keep the update feed valid if the notes contain ]]]]><![CDATA[>
+- [4c12ae6](https://github.com/alberti42/The-Old-VPN-App/commit/4c12ae6) build: update Sparkle to 2.11.1
+- [14e5026](https://github.com/alberti42/The-Old-VPN-App/commit/14e5026) ci: load the certificate after the build, check the tag, pin the actions
+- [e6a5768](https://github.com/alberti42/The-Old-VPN-App/commit/e6a5768) build: check the entitlements after signing
+- [b9b4dfd](https://github.com/alberti42/The-Old-VPN-App/commit/b9b4dfd) docs(changelog): keys after a failed save
+- [2d6a28f](https://github.com/alberti42/The-Old-VPN-App/commit/2d6a28f) docs(changelog): starting and stopping several tunnels at once
+- [20ebb98](https://github.com/alberti42/The-Old-VPN-App/commit/20ebb98) fix(macos): keep the key when macOS refuses to save or delete a tunnel
+- [729318f](https://github.com/alberti42/The-Old-VPN-App/commit/729318f) fix: make starting and stopping several tunnels at once safe
+- [eecc958](https://github.com/alberti42/The-Old-VPN-App/commit/eecc958) docs(changelog): Activate Selected and Deactivate Selected
+- [bff9e04](https://github.com/alberti42/The-Old-VPN-App/commit/bff9e04) feat(macos): activate and deactivate the selected tunnels
+- [07b2077](https://github.com/alberti42/The-Old-VPN-App/commit/07b2077) docs(readme): importing works as in the original app
+- [4ef855c](https://github.com/alberti42/The-Old-VPN-App/commit/4ef855c) docs(readme): link to the latest download, with installation steps
+- [5003e24](https://github.com/alberti42/The-Old-VPN-App/commit/5003e24) docs(changelog): combine the repeated headings
+- [cb80f4a](https://github.com/alberti42/The-Old-VPN-App/commit/cb80f4a) refactor(macos): move replaceText(of:) to the end of the extension
+- [932019d](https://github.com/alberti42/The-Old-VPN-App/commit/932019d) fix: on iOS, follow quick switching, and move old VPN entries once
+- [a0c6d34](https://github.com/alberti42/The-Old-VPN-App/commit/a0c6d34) fix(macos): keep the tunnel if the keychain or another user interferes
+- [e15ef2a](https://github.com/alberti42/The-Old-VPN-App/commit/e15ef2a) fix(go): keep the DNS queries and packets of merged tunnels apart
+- [1bf3fb8](https://github.com/alberti42/The-Old-VPN-App/commit/1bf3fb8) fix(shared): do not crash on a [Peer] without fields in the last line
+- [885f380](https://github.com/alberti42/The-Old-VPN-App/commit/885f380) fix(macos): keep the keys of saved tunnels that cannot be read
+- [ae0707b](https://github.com/alberti42/The-Old-VPN-App/commit/ae0707b) docs(readme): section about the iOS app, with screenshots
+- [9a0f65a](https://github.com/alberti42/The-Old-VPN-App/commit/9a0f65a) docs: screenshots of the tunnel list on iOS
+- [68b50f4](https://github.com/alberti42/The-Old-VPN-App/commit/68b50f4) docs(readme): why the iOS app is not in the App Store
+- [31e39aa](https://github.com/alberti42/The-Old-VPN-App/commit/31e39aa) chore: ignore the build folder of the iOS app
+- [f9136bc](https://github.com/alberti42/The-Old-VPN-App/commit/f9136bc) docs(readme): how to build the iOS app
+- [f80e9a3](https://github.com/alberti42/The-Old-VPN-App/commit/f80e9a3) docs(readme): how to replace the old icon in System Settings
+- [d89ab5b](https://github.com/alberti42/The-Old-VPN-App/commit/d89ab5b) feat: on iOS, put both edit buttons in one place
+- [4c80d3c](https://github.com/alberti42/The-Old-VPN-App/commit/4c80d3c) feat: on iOS, offer Reconnect only when no tunnel is on
+- [ed7222d](https://github.com/alberti42/The-Old-VPN-App/commit/ed7222d) feat: on iOS, edit a configuration as text
+- [4c6486e](https://github.com/alberti42/The-Old-VPN-App/commit/4c6486e) docs(changelog): Activate Previous, place of the Activate button
+- [52524ec](https://github.com/alberti42/The-Old-VPN-App/commit/52524ec) docs(changelog): comments are kept
+- [663c451](https://github.com/alberti42/The-Old-VPN-App/commit/663c451) feat(macos): Activate Previous in the menu, toggle button at the bottom
+- [ec53392](https://github.com/alberti42/The-Old-VPN-App/commit/ec53392) fix: keep the comments of a configuration
+- [83b3874](https://github.com/alberti42/The-Old-VPN-App/commit/83b3874) docs(changelog): names of the keychain entries
+- [6c7c576](https://github.com/alberti42/The-Old-VPN-App/commit/6c7c576) fix(shared): name keychain entries after the app
+- [a6d2996](https://github.com/alberti42/The-Old-VPN-App/commit/a6d2996) docs(changelog): deletion of old keys
+- [755dcdf](https://github.com/alberti42/The-Old-VPN-App/commit/755dcdf) fix(shared): delete keys that the app saved under another file name
+- [3c88e17](https://github.com/alberti42/The-Old-VPN-App/commit/3c88e17) feat: on iOS, buttons to disconnect and reconnect all tunnels
+- [327514f](https://github.com/alberti42/The-Old-VPN-App/commit/327514f) docs(changelog): tunnels whose VPN entry was deleted
+- [6edd42b](https://github.com/alberti42/The-Old-VPN-App/commit/6edd42b) fix(macos): keep tunnels whose VPN entry was deleted
+- [dc15bfa](https://github.com/alberti42/The-Old-VPN-App/commit/dc15bfa) feat: on iOS, one VPN entry for all tunnels
+- [b45c091](https://github.com/alberti42/The-Old-VPN-App/commit/b45c091) feat: on iOS, start only the tunnels that the user switches on
+- [5ffb330](https://github.com/alberti42/The-Old-VPN-App/commit/5ffb330) docs(changelog): new names of exported files
+- [e2bae4a](https://github.com/alberti42/The-Old-VPN-App/commit/e2bae4a) fix: remove the name WireGuard from a menu and from two file names
+- [e4350c6](https://github.com/alberti42/The-Old-VPN-App/commit/e4350c6) fix: remove the WireGuard logo from the settings page of the iOS app
+- [b5eb1d9](https://github.com/alberti42/The-Old-VPN-App/commit/b5eb1d9) feat: on iOS, run any combination of tunnels
+- [c8e138d](https://github.com/alberti42/The-Old-VPN-App/commit/c8e138d) feat: on iOS, show the tunnel that runs in the background
+- [faef087](https://github.com/alberti42/The-Old-VPN-App/commit/faef087) feat: on iOS, start the tunnel through which a server is reached
+- [de478f9](https://github.com/alberti42/The-Old-VPN-App/commit/de478f9) feat(go): bridge for merged tunnels, and DNS for each of them
+- [bff6b31](https://github.com/alberti42/The-Old-VPN-App/commit/bff6b31) build(go): rebuild the Go library when its sources or Go change
+- [6cea7a1](https://github.com/alberti42/The-Old-VPN-App/commit/6cea7a1) feat(go): run several WireGuard devices behind one tun device
+- [b57d0e9](https://github.com/alberti42/The-Old-VPN-App/commit/b57d0e9) docs: RenewalURL and updating keys from the clipboard
+- [90bf12f](https://github.com/alberti42/The-Old-VPN-App/commit/90bf12f) feat: open the page that issues a new configuration
+- [ea3f92c](https://github.com/alberti42/The-Old-VPN-App/commit/ea3f92c) docs(changelog): updating keys from the clipboard, texts in English
+- [f3ee4fa](https://github.com/alberti42/The-Old-VPN-App/commit/f3ee4fa) feat: update the keys of a tunnel from the clipboard
+- [6f2cc3f](https://github.com/alberti42/The-Old-VPN-App/commit/6f2cc3f) fix: show untranslated texts in English
+- [4e22322](https://github.com/alberti42/The-Old-VPN-App/commit/4e22322) fix: move the iOS app to the scene life cycle
+- [b4480b3](https://github.com/alberti42/The-Old-VPN-App/commit/b4480b3) feat: rename the iOS app to The Old VPN App
+- [852d051](https://github.com/alberti42/The-Old-VPN-App/commit/852d051) docs(readme): clearer wording for the MTU of a tunnel inside another tunnel
+- [c345b42](https://github.com/alberti42/The-Old-VPN-App/commit/c345b42) docs: page about the exception in another VPN's firewall
+- [9ce4527](https://github.com/alberti42/The-Old-VPN-App/commit/9ce4527) feat: script for an exception in another VPN's firewall
+- [6d8a1e4](https://github.com/alberti42/The-Old-VPN-App/commit/6d8a1e4) docs(readme): explain the exception in NordVPN's firewall step by step
+- [a7f996e](https://github.com/alberti42/The-Old-VPN-App/commit/a7f996e) docs(readme): say which domain to add to DNS to complete short names
+- [5c0f346](https://github.com/alberti42/The-Old-VPN-App/commit/5c0f346) Release v2.2.0 (automatic appcast update)
+
+**Full diff:** https://github.com/alberti42/The-Old-VPN-App/compare/v2.2.0...v2.3.0
+            ]]></description>
+        </item>
+        <item>
             <title>2.2.0</title>
             <pubDate>Tue, 22 Dec 2026 20:58:43 +0000</pubDate>
             <sparkle:version>34</sparkle:version>
