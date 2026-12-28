@@ -38,6 +38,8 @@ class TunnelsListTableViewController: UIViewController {
         return busyIndicator
     }()
 
+    let footerView = TunnelsListFooterView()
+
     var detailDisplayedTunnel: TunnelContainer?
     var tableState: TableState = .normal {
         didSet {
@@ -80,7 +82,40 @@ class TunnelsListTableViewController: UIViewController {
             self.addButtonTapped(sender: self.centeredAddButton)
         }
 
+        footerView.disconnectButton.addTarget(self, action: #selector(disconnectAllButtonTapped), for: .touchUpInside)
+        footerView.reconnectButton.addTarget(self, action: #selector(reconnectButtonTapped), for: .touchUpInside)
+
         busyIndicator.startAnimating()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateFooter()
+    }
+
+    /// Shows the buttons that have something to do.
+    private func updateFooter() {
+        guard let tunnelsManager = tunnelsManager else { return }
+        let previousTunnels = tunnelsManager.previousTunnels
+        footerView.disconnectButton.isHidden = !tunnelsManager.isAnyTunnelSwitchedOn
+        footerView.reconnectButton.isHidden = previousTunnels.isEmpty
+        footerView.reconnectLabel.isHidden = previousTunnels.isEmpty
+        footerView.reconnectLabel.text = previousTunnels.map { $0.name }.joined(separator: ", ")
+        // A table view does not size its footer by itself.
+        let width = tableView.bounds.width
+        let height = footerView.systemLayoutSizeFitting(CGSize(width: width, height: 0), withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
+        if tableView.tableFooterView == nil || footerView.frame.size != CGSize(width: width, height: height) {
+            footerView.frame = CGRect(x: 0, y: 0, width: width, height: height)
+            tableView.tableFooterView = footerView
+        }
+    }
+
+    @objc private func disconnectAllButtonTapped() {
+        tunnelsManager?.startDeactivationOfAllTunnels()
+    }
+
+    @objc private func reconnectButtonTapped() {
+        tunnelsManager?.startActivationOfPreviousTunnels()
     }
 
     override func viewDidLoad() {
@@ -125,6 +160,7 @@ class TunnelsListTableViewController: UIViewController {
         busyIndicator.stopAnimating()
         tableView.reloadData()
         centeredAddButton.isHidden = tunnelsManager.numberOfTunnels() > 0
+        updateFooter()
     }
 
     override func viewWillAppear(_: Bool) {
@@ -307,18 +343,10 @@ extension TunnelsListTableViewController: UITableViewDataSource {
             cell.tunnel = tunnel
             cell.onSwitchToggled = { [weak self] isOn in
                 guard let self = self, let tunnelsManager = self.tunnelsManager else { return }
-                if tunnel.hasOnDemandRules {
-                    tunnelsManager.setOnDemandEnabled(isOn, on: tunnel) { error in
-                        if error == nil && !isOn {
-                            tunnelsManager.startDeactivation(of: tunnel)
-                        }
-                    }
+                if isOn {
+                    tunnelsManager.startActivation(of: tunnel)
                 } else {
-                    if isOn {
-                        tunnelsManager.startActivation(of: tunnel)
-                    } else {
-                        tunnelsManager.startDeactivation(of: tunnel)
-                    }
+                    tunnelsManager.startDeactivation(of: tunnel)
                 }
             }
         }
@@ -374,7 +402,57 @@ extension TunnelsListTableViewController: UITableViewDelegate {
     }
 }
 
+/// The buttons below the list, for all tunnels together.
+class TunnelsListFooterView: UIView {
+    let disconnectButton = TunnelsListFooterView.makeButton(title: tr("tunnelsListDisconnectAllButtonTitle"))
+    let reconnectButton = TunnelsListFooterView.makeButton(title: tr("tunnelsListReconnectButtonTitle"))
+
+    /// The names of the tunnels that the button switches on.
+    let reconnectLabel: UILabel = {
+        let label = UILabel()
+        label.font = UIFont.preferredFont(forTextStyle: .caption1)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .secondaryLabel
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        return label
+    }()
+
+    init() {
+        super.init(frame: .zero)
+        let stackView = UIStackView(arrangedSubviews: [disconnectButton, reconnectButton, reconnectLabel])
+        stackView.axis = .vertical
+        stackView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stackView)
+        let bottomConstraint = stackView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -16)
+        bottomConstraint.priority = .defaultHigh // The table view sets a height of 0 at first
+        NSLayoutConstraint.activate([
+            stackView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+            stackView.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
+            stackView.topAnchor.constraint(equalTo: topAnchor, constant: 16),
+            bottomConstraint
+        ])
+    }
+
+    required init?(coder aDecoder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private static func makeButton(title: String) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setTitle(title, for: .normal)
+        button.titleLabel?.font = UIFont.preferredFont(forTextStyle: .body)
+        button.titleLabel?.adjustsFontForContentSizeCategory = true
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        return button
+    }
+}
+
 extension TunnelsListTableViewController: TunnelsManagerListDelegate {
+    func tunnelStatusesRefreshed() {
+        updateFooter()
+    }
+
     func tunnelAdded(at index: Int) {
         tableView.insertRows(at: [IndexPath(row: index, section: 0)], with: .automatic)
         centeredAddButton.isHidden = (tunnelsManager?.numberOfTunnels() ?? 0 > 0)

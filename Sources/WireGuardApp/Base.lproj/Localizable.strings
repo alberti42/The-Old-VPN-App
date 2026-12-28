@@ -21,7 +21,7 @@
 
 // Tunnels list menu
 
-"addTunnelMenuHeader" = "Add a new WireGuard tunnel";
+"addTunnelMenuHeader" = "Add a new tunnel";
 "addTunnelMenuImportFile" = "Create from file or archive";
 "addTunnelMenuQRCode" = "Create from QR code";
 "addTunnelMenuFromScratch" = "Create from scratch";
@@ -100,6 +100,9 @@
 "tunnelPeerExcludePrivateIPs" = "Exclude private IPs";
 
 "tunnelSectionTitleOnDemand" = "On-Demand Activation";
+"tunnelsListDisconnectAllButtonTitle" = "Disconnect all";
+"tunnelsListReconnectButtonTitle" = "Reconnect";
+"settingsOnDemandFooter" = "Applies to all tunnels that are switched on.";
 
 "tunnelOnDemandCellular" = "Cellular";
 "tunnelOnDemandEthernet" = "Ethernet";
@@ -138,6 +141,8 @@
 "deletePeerConfirmationAlertMessage" = "Delete this peer?";
 
 "openRenewalPageButtonTitle" = "Get new configuration…";
+"editWithFieldsButtonTitle" = "Edit with fields";
+"editAsTextButtonTitle" = "Edit as text";
 "updateKeysButtonTitle" = "Update keys from clipboard";
 "alertUpdateKeysDoneTitle" = "Keys updated";
 "alertUpdateKeysDoneMessage" = "The private key, the preshared key and the addresses were updated. The clipboard no longer contains them.";

@@ -16,9 +16,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - In the Manage Tunnels window, the button that activates a tunnel is at the bottom, next to the other buttons, instead of between the fields of the interface.
+- Exported tunnels and logs are saved as `tunnels-export.zip` and `vpn-log-….txt` instead of `wireguard-export.zip` and `wireguard-log-….txt`.
 
 ### Fixed
 
+- The app keeps the comments, the blank lines and the order of the lines in a configuration when you import, edit or export it, or update its keys. Before, it removed the comments. When a value changes, it rewrites only the lines of that value. If only comments change, an active tunnel keeps running.
 - Texts that this fork added, and that are not translated, appear in English instead of as internal names such as `tunnelInterfaceDNSMatchDomains`.
 
 ## [2.2.0] - 2026-12-22

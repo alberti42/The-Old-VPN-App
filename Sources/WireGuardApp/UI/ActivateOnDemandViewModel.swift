@@ -49,9 +49,15 @@ class ActivateOnDemandViewModel {
 }
 
 extension ActivateOnDemandViewModel {
+    #if os(macOS)
     convenience init(tunnel: TunnelContainer) {
+        self.init(option: tunnel.onDemandOption)
+    }
+    #endif
+
+    convenience init(option: ActivateOnDemandOption) {
         self.init()
-        switch tunnel.onDemandOption {
+        switch option {
         case .off:
             break
         case .wiFiInterfaceOnly(let onDemandSSIDOption):

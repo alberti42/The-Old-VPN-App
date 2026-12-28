@@ -55,6 +55,11 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     }
     #endif
 
+    #if os(iOS)
+    /// The keychain references of the running tunnels.
+    private var runningReferences = [Data]()
+    #endif
+
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         let activationAttemptId = options?["activationAttemptId"] as? String
         #if os(macOS)
@@ -73,8 +78,13 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         registerStartedTunnel()
         #endif
 
-        guard let tunnelProviderProtocol = self.protocolConfiguration as? NETunnelProviderProtocol,
-              let tunnelConfiguration = Self.tunnelConfiguration(from: tunnelProviderProtocol, options: options) else {
+        #if os(iOS)
+        let tunnelConfigurations = self.switchedOnTunnelConfigurations()
+        #else
+        let tunnelConfigurations = (self.protocolConfiguration as? NETunnelProviderProtocol)
+            .flatMap { Self.tunnelConfiguration(from: $0, options: options) }.map { [$0] } ?? []
+        #endif
+        guard let tunnelConfiguration = tunnelConfigurations.first else {
             errorNotifier.notify(PacketTunnelProviderError.savedProtocolConfigurationIsInvalid)
             #if os(macOS)
             unregisterStartedTunnel()
@@ -84,7 +94,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         }
 
         // Start the tunnel
-        adapter.start(tunnelConfiguration: tunnelConfiguration) { adapterError in
+        adapter.start(tunnelConfiguration: tunnelConfiguration, companionConfigurations: Array(tunnelConfigurations.dropFirst())) { adapterError in
             guard let adapterError = adapterError else {
                 let interfaceName = self.adapter.interfaceName ?? "unknown"
 
@@ -215,9 +225,21 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
                 }
                 completionHandler(data)
             }
-        } else {
-            completionHandler(nil)
+            return
         }
+        #if os(iOS)
+        if messageData == RunningTunnel.message {
+            let references = runningReferences
+            adapter.getRuntimeConfiguration { firstSettings in
+                self.adapter.getCompanionRuntimeConfigurations { otherSettings in
+                    let tunnels = zip(references, [firstSettings] + otherSettings).map { RunningTunnel(passwordReference: $0, settings: $1) }
+                    completionHandler(try? PropertyListEncoder().encode(tunnels))
+                }
+            }
+            return
+        }
+        #endif
+        completionHandler(nil)
     }
 }
 
@@ -250,6 +272,32 @@ extension PacketTunnelProvider {
         #endif
         return proto.asTunnelConfiguration()
     }
+
+    #if os(iOS)
+    /// Reads the tunnels that are switched on, in this order. Returns none if
+    /// one of them cannot be read, so that the app does not show it as active.
+    private func switchedOnTunnelConfigurations() -> [TunnelConfiguration] {
+        do {
+            if let list = try TunnelList.load() {
+                let tunnels = list.switchedOnTunnels
+                let configurations = tunnels.compactMap { tunnel in
+                    Keychain.openReference(called: tunnel.passwordReference).flatMap { try? TunnelConfiguration(fromWgQuickConfig: $0) }
+                }
+                guard configurations.count == tunnels.count else {
+                    wg_log(.error, message: "Read \(configurations.count) of \(tunnels.count) configurations")
+                    return []
+                }
+                runningReferences = tunnels.map { $0.passwordReference }
+                return configurations
+            }
+        } catch {
+            wg_log(.error, message: "Failed to read the list of tunnels: \(error)")
+            return []
+        }
+        // An entry for one tunnel, which the app has not replaced yet.
+        return (protocolConfiguration as? NETunnelProviderProtocol)?.asTunnelConfiguration().map { [$0] } ?? []
+    }
+    #endif
 
     #if os(macOS)
     /* One file per tunnel, named by a hash of the tunnel's keychain reference. */

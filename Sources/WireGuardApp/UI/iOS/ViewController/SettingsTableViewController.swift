@@ -9,6 +9,7 @@ class SettingsTableViewController: UITableViewController {
     enum SettingsFields {
         case iosAppVersion
         case goBackendVersion
+        case onDemand(ActivateOnDemandViewModel.OnDemandField)
         case exportZipArchive
         case viewLog
 
@@ -16,23 +17,28 @@ class SettingsTableViewController: UITableViewController {
             switch self {
             case .iosAppVersion: return tr("settingsVersionKeyWireGuardForIOS")
             case .goBackendVersion: return tr("settingsVersionKeyWireGuardGoBackend")
+            case .onDemand(let field): return field.localizedUIString
             case .exportZipArchive: return tr("settingsExportZipButtonTitle")
             case .viewLog: return tr("settingsViewLogButtonTitle")
             }
         }
     }
 
-    let settingsFieldsBySection: [[SettingsFields]] = [
-        [.iosAppVersion, .goBackendVersion],
-        [.exportZipArchive],
-        [.viewLog]
-    ]
+    var settingsFieldsBySection: [[SettingsFields]] {
+        return [
+            [.iosAppVersion, .goBackendVersion],
+            [.onDemand(.nonWiFiInterface), .onDemand(.wiFiInterface)] + (onDemandViewModel.isWiFiInterfaceEnabled ? [.onDemand(.ssid)] : []),
+            [.exportZipArchive],
+            [.viewLog]
+        ]
+    }
 
     let tunnelsManager: TunnelsManager?
-    var wireguardCaptionedImage: (view: UIView, size: CGSize)?
+    private var onDemandViewModel: ActivateOnDemandViewModel
 
     init(tunnelsManager: TunnelsManager?) {
         self.tunnelsManager = tunnelsManager
+        onDemandViewModel = ActivateOnDemandViewModel(option: tunnelsManager?.onDemandOption ?? .off)
         super.init(style: .grouped)
     }
 
@@ -47,38 +53,11 @@ class SettingsTableViewController: UITableViewController {
 
         tableView.estimatedRowHeight = 44
         tableView.rowHeight = UITableView.automaticDimension
-        tableView.allowsSelection = false
 
         tableView.register(KeyValueCell.self)
         tableView.register(ButtonCell.self)
-
-        tableView.tableFooterView = UIImageView(image: UIImage(named: "wireguard.pdf"))
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        guard let logo = tableView.tableFooterView else { return }
-
-        let bottomPadding = max(tableView.layoutMargins.bottom, 10)
-        let fullHeight = max(tableView.contentSize.height, tableView.bounds.size.height - tableView.layoutMargins.top - bottomPadding)
-
-        let imageAspectRatio = logo.intrinsicContentSize.width / logo.intrinsicContentSize.height
-
-        var height = tableView.estimatedRowHeight * 1.5
-        var width = height * imageAspectRatio
-        let maxWidth = view.bounds.size.width - max(tableView.layoutMargins.left + tableView.layoutMargins.right, 20)
-        if width > maxWidth {
-            width = maxWidth
-            height = width / imageAspectRatio
-        }
-
-        let needsReload = height != logo.frame.height
-
-        logo.frame = CGRect(x: (view.bounds.size.width - width) / 2, y: fullHeight - height, width: width, height: height)
-
-        if needsReload {
-            tableView.tableFooterView = logo
-        }
+        tableView.register(SwitchCell.self)
+        tableView.register(ChevronCell.self)
     }
 
     @objc func doneTapped() {
@@ -91,7 +70,7 @@ class SettingsTableViewController: UITableViewController {
             guard let tunnelsManager = self.tunnelsManager else { return }
             guard let destinationDir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
 
-            let destinationURL = destinationDir.appendingPathComponent("wireguard-export.zip")
+            let destinationURL = destinationDir.appendingPathComponent("tunnels-export.zip")
             _ = FileManager.deleteFile(at: destinationURL)
 
             let count = tunnelsManager.numberOfTunnels()
@@ -113,6 +92,15 @@ class SettingsTableViewController: UITableViewController {
         navigationController?.pushViewController(logVC, animated: true)
 
     }
+
+    private func saveOnDemandOption() {
+        tunnelsManager?.setOnDemandOption(onDemandViewModel.toOnDemandOption()) { [weak self] error in
+            guard let self = self, let error = error else { return }
+            ErrorPresenter.showErrorAlert(error: error, from: self)
+            self.onDemandViewModel = ActivateOnDemandViewModel(option: self.tunnelsManager?.onDemandOption ?? .off)
+            self.tableView.reloadData()
+        }
+    }
 }
 
 extension SettingsTableViewController {
@@ -129,38 +117,64 @@ extension SettingsTableViewController {
         case 0:
             return tr("settingsSectionTitleAbout")
         case 1:
-            return tr("settingsSectionTitleExportConfigurations")
+            return tr("tunnelSectionTitleOnDemand")
         case 2:
+            return tr("settingsSectionTitleExportConfigurations")
+        case 3:
             return tr("settingsSectionTitleTunnelLog")
         default:
             return nil
         }
     }
 
+    override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
+        return section == 1 ? tr("settingsOnDemandFooter") : nil
+    }
+
+    override func tableView(_ tableView: UITableView, willSelectRowAt indexPath: IndexPath) -> IndexPath? {
+        guard case .onDemand(.ssid) = settingsFieldsBySection[indexPath.section][indexPath.row] else { return nil }
+        return indexPath
+    }
+
+    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
+        let ssidOptionVC = SSIDOptionEditTableViewController(option: onDemandViewModel.ssidOption, ssids: onDemandViewModel.selectedSSIDs)
+        ssidOptionVC.delegate = self
+        navigationController?.pushViewController(ssidOptionVC, animated: true)
+    }
+
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let field = settingsFieldsBySection[indexPath.section][indexPath.row]
-        if field == .iosAppVersion || field == .goBackendVersion {
-            let cell: KeyValueCell = tableView.dequeueReusableCell(for: indexPath)
-            cell.copyableGesture = false
-            cell.key = field.localizedUIString
-            if field == .iosAppVersion {
-                var appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown version"
-                if let appBuild = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
-                    appVersion += " (\(appBuild))"
-                }
-                cell.value = appVersion
-            } else if field == .goBackendVersion {
-                cell.value = WIREGUARD_GO_VERSION
+        switch field {
+        case .iosAppVersion:
+            var appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown version"
+            if let appBuild = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
+                appVersion += " (\(appBuild))"
+            }
+            return keyValueCell(at: indexPath, key: field.localizedUIString, value: appVersion)
+        case .goBackendVersion:
+            return keyValueCell(at: indexPath, key: field.localizedUIString, value: WIREGUARD_GO_VERSION)
+        case .onDemand(.ssid):
+            let cell: ChevronCell = tableView.dequeueReusableCell(for: indexPath)
+            cell.message = field.localizedUIString
+            cell.detailMessage = onDemandViewModel.localizedSSIDDescription
+            return cell
+        case .onDemand(let onDemandField):
+            let cell: SwitchCell = tableView.dequeueReusableCell(for: indexPath)
+            cell.message = field.localizedUIString
+            cell.isOn = onDemandViewModel.isEnabled(field: onDemandField)
+            cell.onSwitchToggled = { [weak self] isOn in
+                self?.setOnDemand(onDemandField, isEnabled: isOn, section: indexPath.section)
             }
             return cell
-        } else if field == .exportZipArchive {
+        case .exportZipArchive:
             let cell: ButtonCell = tableView.dequeueReusableCell(for: indexPath)
             cell.buttonText = field.localizedUIString
             cell.onTapped = { [weak self] in
                 self?.exportConfigurationsAsZipFile(sourceView: cell.button)
             }
             return cell
-        } else if field == .viewLog {
+        case .viewLog:
             let cell: ButtonCell = tableView.dequeueReusableCell(for: indexPath)
             cell.buttonText = field.localizedUIString
             cell.onTapped = { [weak self] in
@@ -168,6 +182,36 @@ extension SettingsTableViewController {
             }
             return cell
         }
-        fatalError()
+    }
+
+    private func keyValueCell(at indexPath: IndexPath, key: String, value: String) -> UITableViewCell {
+        let cell: KeyValueCell = tableView.dequeueReusableCell(for: indexPath)
+        cell.copyableGesture = false
+        cell.key = key
+        cell.value = value
+        return cell
+    }
+
+    private func setOnDemand(_ field: ActivateOnDemandViewModel.OnDemandField, isEnabled: Bool, section: Int) {
+        onDemandViewModel.setEnabled(field: field, isEnabled: isEnabled)
+        if field == .wiFiInterface {
+            let ssidIndexPath = IndexPath(row: 2, section: section)
+            if isEnabled {
+                tableView.insertRows(at: [ssidIndexPath], with: .fade)
+            } else {
+                tableView.deleteRows(at: [ssidIndexPath], with: .fade)
+            }
+        }
+        saveOnDemandOption()
+    }
+}
+
+extension SettingsTableViewController: SSIDOptionEditTableViewControllerDelegate {
+    func ssidOptionSaved(option: ActivateOnDemandViewModel.OnDemandSSIDOption, ssids: [String]) {
+        onDemandViewModel.selectedSSIDs = ssids
+        onDemandViewModel.ssidOption = option
+        onDemandViewModel.fixSSIDOption()
+        tableView.reloadData()
+        saveOnDemandOption()
     }
 }

@@ -221,7 +221,7 @@
 "tunnelOnDemandNoSSIDs" = "No SSIDs";
 "deleteTunnelConfirmationAlertButtonTitle" = "Delete";
 "tunnelEditPlaceholderTextOff" = "Off";
-"addTunnelMenuHeader" = "Add a new WireGuard tunnel";
+"addTunnelMenuHeader" = "Add a new tunnel";
 "macUnusableTunnelButtonTitleDeleteTunnel" = "Delete tunnel";
 "tunnelEditPlaceholderTextRequired" = "Required";
 "tunnelStatusReasserting" = "Reactivating";

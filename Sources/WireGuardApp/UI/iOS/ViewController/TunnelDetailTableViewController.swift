@@ -9,7 +9,7 @@ class TunnelDetailTableViewController: UITableViewController {
         case status
         case interface
         case peer(index: Int, peer: TunnelViewModel.PeerData)
-        case onDemand
+        case edit
         case updateKeys
         case delete
     }
@@ -25,14 +25,9 @@ class TunnelDetailTableViewController: UITableViewController {
         .rxBytes, .txBytes, .lastHandshakeTime
     ]
 
-    static let onDemandFields: [ActivateOnDemandViewModel.OnDemandField] = [
-        .onDemand, .ssid
-    ]
-
     let tunnelsManager: TunnelsManager
     let tunnel: TunnelContainer
     var tunnelViewModel: TunnelViewModel
-    var onDemandViewModel: ActivateOnDemandViewModel
 
     private var renewalURL: URL?
     private var sections = [Section]()
@@ -40,7 +35,6 @@ class TunnelDetailTableViewController: UITableViewController {
     private var peerFieldIsVisible = [[Bool]]()
 
     private var statusObservationToken: AnyObject?
-    private var onDemandObservationToken: AnyObject?
     private var reloadRuntimeConfigurationTimer: Timer?
 
     init(tunnelsManager: TunnelsManager, tunnel: TunnelContainer) {
@@ -49,7 +43,6 @@ class TunnelDetailTableViewController: UITableViewController {
         let tunnelConfiguration = tunnel.tunnelConfiguration
         tunnelViewModel = TunnelViewModel(tunnelConfiguration: tunnelConfiguration)
         renewalURL = tunnelConfiguration?.renewalURL
-        onDemandViewModel = ActivateOnDemandViewModel(tunnel: tunnel)
         super.init(style: .grouped)
         loadSections()
         loadVisibleFields()
@@ -62,11 +55,6 @@ class TunnelDetailTableViewController: UITableViewController {
                 self.stopUpdatingRuntimeConfiguration()
             }
         }
-        onDemandObservationToken = tunnel.observe(\.isActivateOnDemandEnabled) { [weak self] tunnel, _ in
-            // Handle On-Demand getting turned on/off outside of the app
-            self?.onDemandViewModel = ActivateOnDemandViewModel(tunnel: tunnel)
-            self?.updateActivateOnDemandFields()
-        }
     }
 
     required init?(coder aDecoder: NSCoder) {
@@ -76,7 +64,6 @@ class TunnelDetailTableViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = tunnelViewModel.interfaceData[.name]
-        navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .edit, target: self, action: #selector(editTapped))
 
         tableView.estimatedRowHeight = 44
         tableView.rowHeight = UITableView.automaticDimension
@@ -93,7 +80,7 @@ class TunnelDetailTableViewController: UITableViewController {
         for (index, peer) in tunnelViewModel.peersData.enumerated() {
             sections.append(.peer(index: index, peer: peer))
         }
-        sections.append(.onDemand)
+        sections.append(.edit)
         sections.append(.updateKeys)
         sections.append(.delete)
     }
@@ -117,7 +104,7 @@ class TunnelDetailTableViewController: UITableViewController {
         stopUpdatingRuntimeConfiguration()
     }
 
-    @objc func editTapped() {
+    private func editWithFields() {
         PrivateDataConfirmation.confirmAccess(to: tr("iosViewPrivateData")) { [weak self] in
             guard let self = self else { return }
             let editVC = TunnelEditTableViewController(tunnelsManager: self.tunnelsManager, tunnel: self.tunnel)
@@ -242,21 +229,6 @@ class TunnelDetailTableViewController: UITableViewController {
             self.applyTunnelConfiguration(tunnelConfiguration: tunnelConfiguration)
         }
     }
-
-    private func updateActivateOnDemandFields() {
-        guard let onDemandSection = sections.firstIndex(where: { if case .onDemand = $0 { return true } else { return false } }) else { return }
-        let numberOfTableViewOnDemandRows = tableView.numberOfRows(inSection: onDemandSection)
-        let ssidRowIndexPath = IndexPath(row: 1, section: onDemandSection)
-        switch (numberOfTableViewOnDemandRows, onDemandViewModel.isWiFiInterfaceEnabled) {
-        case (1, true):
-            tableView.insertRows(at: [ssidRowIndexPath], with: .automatic)
-        case (2, false):
-            tableView.deleteRows(at: [ssidRowIndexPath], with: .automatic)
-        default:
-            break
-        }
-        tableView.reloadSections(IndexSet(integer: onDemandSection), with: .automatic)
-    }
 }
 
 extension TunnelDetailTableViewController: TunnelEditTableViewControllerDelegate {
@@ -264,7 +236,6 @@ extension TunnelDetailTableViewController: TunnelEditTableViewControllerDelegate
         let tunnelConfiguration = tunnel.tunnelConfiguration
         tunnelViewModel = TunnelViewModel(tunnelConfiguration: tunnelConfiguration)
         renewalURL = tunnelConfiguration?.renewalURL
-        onDemandViewModel = ActivateOnDemandViewModel(tunnel: tunnel)
         loadSections()
         loadVisibleFields()
         title = tunnel.name
@@ -288,8 +259,8 @@ extension TunnelDetailTableViewController {
             return interfaceFieldIsVisible.filter { $0 }.count
         case .peer(let peerIndex, _):
             return peerFieldIsVisible[peerIndex].filter { $0 }.count
-        case .onDemand:
-            return onDemandViewModel.isWiFiInterfaceEnabled ? 2 : 1
+        case .edit:
+            return 2
         case .updateKeys:
             return renewalURL != nil ? 2 : 1
         case .delete:
@@ -305,9 +276,7 @@ extension TunnelDetailTableViewController {
             return tr("tunnelSectionTitleInterface")
         case .peer:
             return tr("tunnelSectionTitlePeer")
-        case .onDemand:
-            return tr("tunnelSectionTitleOnDemand")
-        case .updateKeys, .delete:
+        case .edit, .updateKeys, .delete:
             return nil
         }
     }
@@ -320,8 +289,8 @@ extension TunnelDetailTableViewController {
             return interfaceCell(for: tableView, at: indexPath)
         case .peer(let index, let peer):
             return peerCell(for: tableView, at: indexPath, with: peer, peerIndex: index)
-        case .onDemand:
-            return onDemandCell(for: tableView, at: indexPath)
+        case .edit:
+            return editCell(for: tableView, at: indexPath)
         case .updateKeys:
             return updateKeysCell(for: tableView, at: indexPath)
         case .delete:
@@ -338,8 +307,7 @@ extension TunnelDetailTableViewController {
             let status = tunnel.status
             let isOnDemandEngaged = tunnel.isActivateOnDemandEnabled
 
-            let isSwitchOn = (status == .activating || status == .active || isOnDemandEngaged)
-            cell.switchView.setOn(isSwitchOn, animated: true)
+            cell.switchView.setOn(tunnel.isSwitchedOn, animated: true)
 
             if isOnDemandEngaged && !(status == .activating || status == .active) {
                 cell.switchView.onTintColor = UIColor.systemYellow
@@ -367,11 +335,6 @@ extension TunnelDetailTableViewController {
 
             if tunnel.hasOnDemandRules {
                 text += isOnDemandEngaged ? tr("tunnelStatusAddendumOnDemand") : ""
-                cell.switchView.isUserInteractionEnabled = true
-                cell.isEnabled = true
-            } else {
-                cell.switchView.isUserInteractionEnabled = (status == .inactive || status == .active)
-                cell.isEnabled = (status == .inactive || status == .active)
             }
 
             if tunnel.hasOnDemandRules && !isOnDemandEngaged && status == .inactive {
@@ -395,18 +358,10 @@ extension TunnelDetailTableViewController {
         cell.onSwitchToggled = { [weak self] isOn in
             guard let self = self else { return }
 
-            if self.tunnel.hasOnDemandRules {
-                self.tunnelsManager.setOnDemandEnabled(isOn, on: self.tunnel) { error in
-                    if error == nil && !isOn {
-                        self.tunnelsManager.startDeactivation(of: self.tunnel)
-                    }
-                }
+            if isOn {
+                self.tunnelsManager.startActivation(of: self.tunnel)
             } else {
-                if isOn {
-                    self.tunnelsManager.startActivation(of: self.tunnel)
-                } else {
-                    self.tunnelsManager.startDeactivation(of: self.tunnel)
-                }
+                self.tunnelsManager.startDeactivation(of: self.tunnel)
             }
         }
         return cell
@@ -436,28 +391,35 @@ extension TunnelDetailTableViewController {
         return cell
     }
 
-    private func onDemandCell(for tableView: UITableView, at indexPath: IndexPath) -> UITableViewCell {
-        let field = TunnelDetailTableViewController.onDemandFields[indexPath.row]
-        if field == .onDemand {
-            let cell: KeyValueCell = tableView.dequeueReusableCell(for: indexPath)
-            cell.key = field.localizedUIString
-            cell.value = onDemandViewModel.localizedInterfaceDescription
-            cell.copyableGesture = false
-            return cell
-        } else {
-            assert(field == .ssid)
-            if onDemandViewModel.ssidOption == .anySSID {
-                let cell: KeyValueCell = tableView.dequeueReusableCell(for: indexPath)
-                cell.key = field.localizedUIString
-                cell.value = onDemandViewModel.ssidOption.localizedUIString
-                cell.copyableGesture = false
-                return cell
-            } else {
-                let cell: ChevronCell = tableView.dequeueReusableCell(for: indexPath)
-                cell.message = field.localizedUIString
-                cell.detailMessage = onDemandViewModel.localizedSSIDDescription
-                return cell
+    private func editCell(for tableView: UITableView, at indexPath: IndexPath) -> UITableViewCell {
+        let cell: ButtonCell = tableView.dequeueReusableCell(for: indexPath)
+        cell.hasDestructiveAction = false
+        if indexPath.row == 0 {
+            cell.buttonText = tr("editWithFieldsButtonTitle")
+            cell.onTapped = { [weak self] in
+                self?.editWithFields()
             }
+        } else {
+            cell.buttonText = tr("editAsTextButtonTitle")
+            cell.onTapped = { [weak self] in
+                self?.editAsText()
+            }
+        }
+        return cell
+    }
+
+    private func editAsText() {
+        PrivateDataConfirmation.confirmAccess(to: tr("iosViewPrivateData")) { [weak self] in
+            guard let self = self else { return }
+            guard let tunnelConfiguration = self.tunnel.tunnelConfiguration else {
+                ErrorPresenter.showErrorAlert(title: tr("macAlertCannotReadConfigTitle"), message: tr("alertTunnelActivationSavedConfigFailureMessage"), from: self)
+                return
+            }
+            let editVC = TunnelTextEditViewController(tunnelsManager: self.tunnelsManager, tunnel: self.tunnel, tunnelConfiguration: tunnelConfiguration)
+            editVC.delegate = self
+            let editNC = UINavigationController(rootViewController: editVC)
+            editNC.modalPresentationStyle = .fullScreen
+            self.present(editNC, animated: true)
         }
     }
 
@@ -493,7 +455,7 @@ extension TunnelDetailTableViewController {
             }
             return
         }
-        tunnelsManager.modify(tunnel: tunnel, tunnelConfiguration: updatedConfiguration, onDemandOption: tunnel.onDemandOption) { [weak self] error in
+        tunnelsManager.modify(tunnel: tunnel, tunnelConfiguration: updatedConfiguration) { [weak self] error in
             guard let self = self else { return }
             if let error = error {
                 ErrorPresenter.showErrorAlert(error: error, from: self)
@@ -532,19 +494,6 @@ extension TunnelDetailTableViewController {
 
 extension TunnelDetailTableViewController {
     override func tableView(_ tableView: UITableView, willSelectRowAt indexPath: IndexPath) -> IndexPath? {
-        if case .onDemand = sections[indexPath.section],
-            case .ssid = TunnelDetailTableViewController.onDemandFields[indexPath.row] {
-            return indexPath
-        }
         return nil
-    }
-
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        if case .onDemand = sections[indexPath.section],
-            case .ssid = TunnelDetailTableViewController.onDemandFields[indexPath.row] {
-            let ssidDetailVC = SSIDOptionDetailTableViewController(title: onDemandViewModel.ssidOption.localizedUIString, ssids: onDemandViewModel.selectedSSIDs)
-            navigationController?.pushViewController(ssidDetailVC, animated: true)
-        }
-        tableView.deselectRow(at: indexPath, animated: true)
     }
 }

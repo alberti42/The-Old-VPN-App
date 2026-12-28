@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
 
-import Cocoa
+import Foundation
 
 // We have this in a separate file because we don't want the network extension
-// code to see WireGuardAppError and tr(). Also, this extension is used only on macOS.
+// code to see WireGuardAppError and tr().
 
 extension TunnelConfiguration.ParseError: WireGuardAppError {
     var alertText: AlertText {

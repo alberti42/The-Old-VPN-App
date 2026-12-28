@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
 
-import NetworkExtension
+import Foundation
 
 // Creates mock tunnels for the iOS Simulator.
 
@@ -23,8 +23,8 @@ class MockTunnels {
     static let endpoint = "demo.wireguard.com:51820"
     static let allowedIPs = "0.0.0.0/0"
 
-    static func createMockTunnels() -> [NETunnelProviderManager] {
-        return tunnelNames.map { tunnelName -> NETunnelProviderManager in
+    static func createMockTunnels() -> [TunnelContainer] {
+        return tunnelNames.map { tunnelName -> TunnelContainer in
 
             var interface = InterfaceConfiguration(privateKey: PrivateKey())
             interface.addresses = [IPAddressRange(from: String(format: address, Int.random(in: 1 ... 10), Int.random(in: 1 ... 254)))!]
@@ -36,12 +36,7 @@ class MockTunnels {
 
             let tunnelConfiguration = TunnelConfiguration(name: tunnelName, interface: interface, peers: [peer])
 
-            let tunnelProviderManager = NETunnelProviderManager()
-            tunnelProviderManager.protocolConfiguration = NETunnelProviderProtocol(tunnelConfiguration: tunnelConfiguration)
-            tunnelProviderManager.localizedDescription = tunnelConfiguration.name
-            tunnelProviderManager.isEnabled = true
-
-            return tunnelProviderManager
+            return TunnelContainer(mockConfiguration: tunnelConfiguration)
         }
     }
 }

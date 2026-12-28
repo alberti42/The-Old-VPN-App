@@ -509,6 +509,7 @@ class TunnelViewModel {
 
     private(set) var interfaceData: InterfaceData
     private(set) var peersData: [PeerData]
+    private let originalText: String?
 
     init(tunnelConfiguration: TunnelConfiguration?) {
         let interfaceData = InterfaceData()
@@ -530,6 +531,7 @@ class TunnelViewModel {
         }
         self.interfaceData = interfaceData
         self.peersData = peersData
+        originalText = tunnelConfiguration?.originalText
     }
 
     func appendEmptyPeer() {
@@ -589,7 +591,8 @@ class TunnelViewModel {
                 return .error(tr("alertInvalidPeerMessagePublicKeyDuplicated"))
             }
 
-            let tunnelConfiguration = TunnelConfiguration(name: interfaceConfiguration.0, interface: interfaceConfiguration.1, peers: peerConfigurations, renewalURL: interfaceData.renewalURL)
+            let tunnelConfiguration = TunnelConfiguration(name: interfaceConfiguration.0, interface: interfaceConfiguration.1, peers: peerConfigurations,
+                                                          renewalURL: interfaceData.renewalURL, originalText: originalText)
             return .saved(tunnelConfiguration)
         }
     }
