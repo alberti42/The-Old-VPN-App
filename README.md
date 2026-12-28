@@ -140,6 +140,18 @@ RenewalURL = https://vpn.example.com/
 
 The address must start with `https://`, without a user name and without `#`.
 
+## Switching a tunnel on and off by network
+
+macOS can switch a tunnel on and off when the network changes, also when the app is not running. For example, to keep a tunnel off in the Wi-Fi of your office or home, and on everywhere else:
+
+1. Activate the tunnel in the app, and check that it works.
+2. Click **Edit**. Next to **On-Demand**, select **Ethernet** and **Wi-Fi**, choose **Except these SSIDs**, and enter the name of the Wi-Fi network, followed by Return. An SSID is the name of a Wi-Fi network; upper and lower case matter.
+3. Click **Save**. If the button below the tunnel then says **Enable On-Demand**, click it.
+
+**Only these SSIDs** does the opposite: in Wi-Fi networks, the tunnel is on only in those you enter. The rules look only at the main network connection of the Mac. If that is Ethernet, the name of the Wi-Fi does not count: the tunnel is on if **Ethernet** is selected. While another VPN carries all traffic, such as NordVPN, that VPN is the main connection, and macOS does not switch the tunnel on.
+
+While on-demand activation is enabled, macOS switches the tunnel on again if you switch it off elsewhere, for example in System Settings. To switch it off yourself, click **Disable On-Demand and Deactivate**.
+
 ## The iOS app
 
 The app also runs on iOS, from version 15. It is not in the App Store: Apple accepts VPN apps there only from organizations. The releases do not contain it either: you build it with Xcode and install it on your own iPhone.

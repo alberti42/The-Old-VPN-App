@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- On-demand activation works with a new or changed configuration. Before, macOS could not start such a tunnel until you had activated it once in the app, and kept trying many times a minute.
+
 ## [2.3.0] - 2026-12-28
 
 ### Added
