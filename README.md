@@ -6,6 +6,18 @@
 
 This is a continuation of [wireguard-apple](https://git.zx2c4.com/wireguard-apple), the WireGuard app for macOS. The last upstream commit is from 2023-02-15 (version 1.0.16, tag `1.0.16-27`). Since then, several people have written fixes and new features for it. This fork brings their work together and continues from there: split DNS, several tunnels at once, tunnels inside another VPN. See [Contributors](#contributors).
 
+> [!TIP]
+> ### [⬇ Download the latest version for the Mac](https://github.com/alberti42/The-Old-VPN-App/releases/latest/download/The-Old-VPN-App.zip)
+>
+> For macOS 12 or later, on Macs with Apple silicon or Intel.
+>
+> 1. Open the downloaded file `The-Old-VPN-App.zip`, if your browser has not unpacked it already.
+> 2. Move `The Old VPN App.app` to the **Applications** folder, and open it there.
+> 3. macOS asks you to allow the network extension. Allow it in System Settings → General → Login Items & Extensions → Network Extensions.
+> 4. Click the app's icon in the menu bar, choose **Import Tunnel(s) from File…**, and select the `.conf` file that you got from your VPN provider or administrator.
+>
+> If you already use the app, also under its earlier name WireGuard Fork, choose **Check for Updates…** in its menu instead.
+
 <img src="docs/manage-tunnels.png" width="729" alt="The Manage Tunnels window with three split tunnels active at the same time; keys and addresses are covered">
 
 Three split tunnels active at the same time. Each one carries only the traffic for its allowed IPs, and its DNS servers answer only for its match domains.
@@ -24,7 +36,7 @@ It was called "WireGuard Fork" until version 2.2.0-beta.1, and was renamed at th
 
 Above the release notes, the update window reminds you to review the update before installing it, with links to its commits on GitHub, to the review issue, to its release page, and to "Verifying a download".
 
-Download the ZIP from the [releases](https://github.com/alberti42/The-Old-VPN-App/releases), unpack it and move `The Old VPN App.app` to /Applications. If you already use the app under its earlier name, WireGuard Fork, update it with **Check for Updates…** in its menu instead: both have the same bundle ID and must not be installed side by side. The update keeps the file name `WireGuard Fork.app`; to change it, quit the app and rename the file to `The Old VPN App.app` in Finder. The app is signed with Developer ID and notarized.
+The [link at the top of this page](https://github.com/alberti42/The-Old-VPN-App/releases/latest/download/The-Old-VPN-App.zip) downloads the latest version. All versions, with their release notes, are on the [releases page](https://github.com/alberti42/The-Old-VPN-App/releases). If you already use the app under its earlier name, WireGuard Fork, update it with **Check for Updates…** in its menu instead: both have the same bundle ID and must not be installed side by side. The update keeps the file name `WireGuard Fork.app`; to change it, quit the app and rename the file to `The Old VPN App.app` in Finder. The app is signed with Developer ID and notarized.
 
 If System Settings still shows the icon of WireGuard Fork next to your tunnels under **VPN**, macOS took it from its icon cache, which a restart does not clear. To delete the cache, for all apps, run these commands in Terminal. macOS creates it again.
 
