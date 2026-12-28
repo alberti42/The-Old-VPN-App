@@ -11,6 +11,7 @@ only (Updater.swift).
 
 import sys
 import re
+import xml.dom.minidom
 
 if len(sys.argv) != 3:
     print(f"Usage: {sys.argv[0]} APPCAST_PATH NOTES_MD_PATH", file=sys.stderr)
@@ -23,6 +24,9 @@ with open(notes_path, encoding="utf-8") as f:
 
 with open(appcast_path, encoding="utf-8") as f:
     content = f.read()
+
+# "]]>" would end the CDATA section: split it between two sections.
+notes_md = notes_md.replace("]]>", "]]]]><![CDATA[>")
 
 desc_tag = ('<description sparkle:format="markdown"><![CDATA[\n'
             + notes_md + "\n            ]]></description>")
@@ -37,7 +41,7 @@ if not first_match:
 def inject(m):
     inner = m.group(1)
     if "<description" in inner:
-        inner = re.sub(r"<description\b.*?</description>", desc_tag, inner, flags=re.DOTALL)
+        inner = re.sub(r"<description\b.*?</description>", lambda _: desc_tag, inner, flags=re.DOTALL)
     else:
         inner += "\n            " + desc_tag + "\n        "
     return inner + m.group(2)
@@ -47,6 +51,9 @@ new_content = item_re.sub(inject, content, count=1)
 
 build = re.search(r"<sparkle:version>(\d+)</sparkle:version>", first_match.group(0))
 build_str = build.group(1) if build else "unknown"
+
+# Raises an error, and leaves the file as it is, if the result is not valid XML.
+xml.dom.minidom.parseString(new_content.encode("utf-8"))
 
 with open(appcast_path, "w", encoding="utf-8") as f:
     f.write(new_content)
