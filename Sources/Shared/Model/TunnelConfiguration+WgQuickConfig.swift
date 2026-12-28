@@ -330,6 +330,8 @@ extension TunnelConfiguration {
             case .interface:
                 section.update(from: TunnelConfiguration.fields(of: original.interface), to: TunnelConfiguration.fields(of: interface))
             case .peer:
+                // The parser ignores a [Peer] without fields in the last line.
+                guard peerIndex < original.peers.count else { continue }
                 let newPeer = newPeers[peerIndex]
                 let oldPeer = original.peers[peerIndex]
                 peerIndex += 1
