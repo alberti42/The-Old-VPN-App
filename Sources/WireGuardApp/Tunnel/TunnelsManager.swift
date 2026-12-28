@@ -781,15 +781,6 @@ extension NETunnelProviderManager {
         return config
     }
 
-    /// Saves the text of a configuration with the same values. The reference to
-    /// the keychain item stays the same.
-    func replaceText(of tunnelConfiguration: TunnelConfiguration) -> Bool {
-        guard let reference = protocolConfiguration?.passwordReference,
-              Keychain.updateReference(called: reference, containing: tunnelConfiguration.asWgQuickConfig()) else { return false }
-        objc_setAssociatedObject(self, &NETunnelProviderManager.cachedConfigKey, tunnelConfiguration, objc_AssociationPolicy.OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-        return true
-    }
-
     func setTunnelConfiguration(_ tunnelConfiguration: TunnelConfiguration) {
         protocolConfiguration = NETunnelProviderProtocol(tunnelConfiguration: tunnelConfiguration, previouslyFrom: protocolConfiguration)
         localizedDescription = tunnelConfiguration.name
@@ -798,5 +789,14 @@ extension NETunnelProviderManager {
 
     func isEquivalentTo(_ tunnel: TunnelContainer) -> Bool {
         return localizedDescription == tunnel.name
+    }
+
+    /// Saves the text of a configuration with the same values. The reference to
+    /// the keychain item stays the same.
+    func replaceText(of tunnelConfiguration: TunnelConfiguration) -> Bool {
+        guard let reference = protocolConfiguration?.passwordReference,
+              Keychain.updateReference(called: reference, containing: tunnelConfiguration.asWgQuickConfig()) else { return false }
+        objc_setAssociatedObject(self, &NETunnelProviderManager.cachedConfigKey, tunnelConfiguration, objc_AssociationPolicy.OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        return true
     }
 }
