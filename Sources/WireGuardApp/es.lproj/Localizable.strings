@@ -352,6 +352,9 @@
 
 "macToolTipEditTunnel" = "Editar túnel (⌘E)";
 "macToolTipToggleStatus" = "Cambiar estado (⌘T)";
+"macToolTipDeactivateOnDemand" = "Desactiva el túnel y pausa sus reglas bajo demanda hasta que las reanudes (⌘T)";
+"macToolTipPauseOnDemand" = "Mantiene el túnel desactivado hasta que reanudes sus reglas bajo demanda (⌘T)";
+"macToolTipResumeOnDemand" = "macOS vuelve a activar y desactivar el túnel según sus reglas bajo demanda (⌘T)";
 
 // Mac log view
 
@@ -415,10 +418,9 @@
 "tunnelStatusAddendumOnDemand" = " (bajo demanda)";
 "tunnelStatusOnDemandDisabled" = "Bajo demanda desactivado";
 "tunnelStatusAddendumOnDemandEnabled" = ", bajo demanda activado";
-"tunnelStatusAddendumOnDemandDisabled" = ", bajo demanda desactivado";
-"macToggleStatusButtonEnableOnDemand" = "Activar bajo demanda";
-"macToggleStatusButtonDisableOnDemand" = "Desactivar bajo demanda";
-"macToggleStatusButtonDisableOnDemandDeactivate" = "Desactivar bajo demanda y desactivar";
+"tunnelStatusAddendumOnDemandPaused" = ", bajo demanda en pausa";
+"macToggleStatusButtonResumeOnDemand" = "Reanudar bajo demanda";
+"macToggleStatusButtonPauseOnDemand" = "Pausar bajo demanda";
 "tunnelOnDemandSSIDTextFieldPlaceholder" = "SSID";
 "alertCantOpenInputConfFileMessage (%@)" = "No se ha podido leer el archivo ‘%@’.";
 "macMenuNetworks (%@)" = "Redes: %@";

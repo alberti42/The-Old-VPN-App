@@ -292,6 +292,7 @@ class TunnelDetailTableViewController: NSViewController {
 
     private func updateToggleStatusButton() {
         toggleStatusButton.title = TunnelDetailTableViewController.localizedToggleStatusActionText(for: tunnel)
+        toggleStatusButton.toolTip = TunnelDetailTableViewController.localizedToggleStatusToolTip(for: tunnel)
         toggleStatusButton.isEnabled = (tunnel.hasOnDemandRules || tunnel.status == .active || tunnel.status == .inactive)
     }
 
@@ -592,7 +593,7 @@ extension TunnelDetailTableViewController: NSTableViewDelegate {
 
         if tunnel.hasOnDemandRules {
             text += isOnDemandEngaged ?
-                tr("tunnelStatusAddendumOnDemandEnabled") : tr("tunnelStatusAddendumOnDemandDisabled")
+                tr("tunnelStatusAddendumOnDemandEnabled") : tr("tunnelStatusAddendumOnDemandPaused")
         }
 
         return text
@@ -614,16 +615,22 @@ extension TunnelDetailTableViewController: NSTableViewDelegate {
         }
     }
 
+    private static func localizedToggleStatusToolTip(for tunnel: TunnelContainer) -> String {
+        guard tunnel.hasOnDemandRules else { return tr("macToolTipToggleStatus") }
+        guard tunnel.isActivateOnDemandEnabled else { return tr("macToolTipResumeOnDemand") }
+        return tr(tunnel.status == .active ? "macToolTipDeactivateOnDemand" : "macToolTipPauseOnDemand")
+    }
+
     private static func localizedToggleStatusActionText(for tunnel: TunnelContainer) -> String {
         if tunnel.hasOnDemandRules {
             let turnOn = !tunnel.isActivateOnDemandEnabled
             if turnOn {
-                return tr("macToggleStatusButtonEnableOnDemand")
+                return tr("macToggleStatusButtonResumeOnDemand")
             } else {
                 if tunnel.status == .active {
-                    return tr("macToggleStatusButtonDisableOnDemandDeactivate")
+                    return tr("macToggleStatusButtonDeactivate")
                 } else {
-                    return tr("macToggleStatusButtonDisableOnDemand")
+                    return tr("macToggleStatusButtonPauseOnDemand")
                 }
             }
         } else {

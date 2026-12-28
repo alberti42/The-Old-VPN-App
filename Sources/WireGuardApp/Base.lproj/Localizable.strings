@@ -59,7 +59,7 @@
 "tunnelStatusAddendumOnDemand" = " (On-Demand)";
 "tunnelStatusOnDemandDisabled" = "On-Demand Disabled";
 "tunnelStatusAddendumOnDemandEnabled" = ", On-Demand Enabled";
-"tunnelStatusAddendumOnDemandDisabled" = ", On-Demand Disabled";
+"tunnelStatusAddendumOnDemandPaused" = ", On-Demand Paused";
 
 "macToggleStatusButtonActivate" = "Activate";
 "macToggleStatusButtonActivating" = "Activating…";
@@ -69,9 +69,8 @@
 "macToggleStatusButtonReasserting" = "Reactivating…";
 "macToggleStatusButtonRestarting" = "Restarting…";
 "macToggleStatusButtonWaiting" = "Waiting…";
-"macToggleStatusButtonEnableOnDemand" = "Enable On-Demand";
-"macToggleStatusButtonDisableOnDemand" = "Disable On-Demand";
-"macToggleStatusButtonDisableOnDemandDeactivate" = "Disable On-Demand and Deactivate";
+"macToggleStatusButtonResumeOnDemand" = "Resume On-Demand";
+"macToggleStatusButtonPauseOnDemand" = "Pause On-Demand";
 
 "tunnelSectionTitleInterface" = "Interface";
 
@@ -480,6 +479,9 @@
 "macToolTipOpenRenewalPage (%@)" = "Open %@ in the browser";
 "macToolTipUpdateKeys" = "Copy the complete new configuration from the same server first. Updates the private key, the preshared key and the addresses, and keeps all other settings.";
 "macToolTipToggleStatus" = "Toggle status (⌘T)";
+"macToolTipDeactivateOnDemand" = "Switches the tunnel off, and pauses its on-demand rules until you resume them (⌘T)";
+"macToolTipPauseOnDemand" = "Keeps the tunnel off until you resume its on-demand rules (⌘T)";
+"macToolTipResumeOnDemand" = "macOS switches the tunnel on and off by its on-demand rules again (⌘T)";
 
 // Mac log view
 
