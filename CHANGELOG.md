@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The app keeps the comments, the blank lines and the order of the lines in a configuration when you import, edit or export it, or update its keys. Before, it removed the comments. When a value changes, it rewrites only the lines of that value. If only comments change, an active tunnel keeps running.
 - Texts that this fork added, and that are not translated, appear in English instead of as internal names such as `tunnelInterfaceDNSMatchDomains`.
 - A tunnel stays in the app, with its keys, when its VPN entry is deleted in System Settings. The app creates the entry again when you switch the tunnel on. Before, the app dropped the tunnel, and its next launch deleted the keys.
+- A tunnel keeps its keys when macOS refuses to save a change to it, or to delete it. Before, the app deleted the old keychain entry first, and the tunnel was gone at the next launch.
 - The app also deletes the keys of deleted tunnels, and replaced keys, from the keychain if it saved them under another file name, such as `WireGuard Fork.app`. Before, macOS refused to delete them, and they stayed there. The app deletes those that earlier versions left at its next launch.
 
 ## [2.2.0] - 2026-12-22
