@@ -13,7 +13,7 @@ class TunnelListCell: UITableViewCell {
             }
             // Bind to the tunnel's status
             update(from: tunnel, animated: false)
-            statusObservationToken = tunnel?.observe(\.displayedStatus) { [weak self] tunnel, _ in
+            statusObservationToken = tunnel?.observe(\.status) { [weak self] tunnel, _ in
                 self?.update(from: tunnel, animated: true)
             }
             // Bind to tunnel's on-demand settings
@@ -123,11 +123,10 @@ class TunnelListCell: UITableViewCell {
             reset(animated: animated)
             return
         }
-        let status = tunnel.displayedStatus
+        let status = tunnel.status
         let isOnDemandEngaged = tunnel.isActivateOnDemandEnabled
 
-        let shouldSwitchBeOn = ((status != .deactivating && status != .inactive) || isOnDemandEngaged)
-        statusSwitch.setOn(shouldSwitchBeOn, animated: true)
+        statusSwitch.setOn(tunnel.isSwitchedOn, animated: true)
 
         if isOnDemandEngaged && !(status == .activating || status == .active) {
             statusSwitch.onTintColor = UIColor.systemYellow
@@ -135,12 +134,12 @@ class TunnelListCell: UITableViewCell {
             statusSwitch.onTintColor = UIColor.systemGreen
         }
 
-        statusSwitch.isUserInteractionEnabled = (status == .inactive || status == .active)
+        // Also while the VPN starts or stops: the manager applies the change then.
+        statusSwitch.isUserInteractionEnabled = true
 
         if tunnel.hasOnDemandRules {
             onDemandLabel.text = isOnDemandEngaged ? tr("tunnelListCaptionOnDemand") : ""
             busyIndicator.stopAnimating()
-            statusSwitch.isUserInteractionEnabled = true
         } else {
             onDemandLabel.text = ""
             if status == .inactive || status == .active {
@@ -148,9 +147,7 @@ class TunnelListCell: UITableViewCell {
             } else {
                 busyIndicator.startAnimating()
             }
-            statusSwitch.isUserInteractionEnabled = (status == .inactive || status == .active)
         }
-
     }
 
     private func reset(animated: Bool) {

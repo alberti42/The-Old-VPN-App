@@ -32,9 +32,9 @@ extension FileManager {
     }
 
     #if os(iOS)
-    /* The app writes this file, and the extension reads it: see CompanionTunnels. */
-    static var companionTunnelsFileURL: URL? {
-        return sharedFolderURL?.appendingPathComponent("companion-tunnels.plist")
+    /* The app writes this file, and the extension reads it: see TunnelList. */
+    static var tunnelListFileURL: URL? {
+        return sharedFolderURL?.appendingPathComponent("tunnels.plist")
     }
     #endif
 

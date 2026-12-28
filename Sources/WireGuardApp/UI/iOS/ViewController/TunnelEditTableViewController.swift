@@ -13,13 +13,11 @@ class TunnelEditTableViewController: UITableViewController {
         case interface
         case peer(_ peer: TunnelViewModel.PeerData)
         case addPeer
-        case onDemand
 
         static func == (lhs: Section, rhs: Section) -> Bool {
             switch (lhs, rhs) {
             case (.interface, .interface),
-                 (.addPeer, .addPeer),
-                 (.onDemand, .onDemand):
+                 (.addPeer, .addPeer):
                 return true
             case let (.peer(peerA), .peer(peerB)):
                 return peerA.index == peerB.index
@@ -43,16 +41,9 @@ class TunnelEditTableViewController: UITableViewController {
         .deletePeer
     ]
 
-    let onDemandFields: [ActivateOnDemandViewModel.OnDemandField] = [
-        .nonWiFiInterface,
-        .wiFiInterface,
-        .ssid
-    ]
-
     let tunnelsManager: TunnelsManager
     let tunnel: TunnelContainer?
     let tunnelViewModel: TunnelViewModel
-    var onDemandViewModel: ActivateOnDemandViewModel
     private var sections = [Section]()
 
     // Use this initializer to edit an existing tunnel.
@@ -60,7 +51,6 @@ class TunnelEditTableViewController: UITableViewController {
         self.tunnelsManager = tunnelsManager
         self.tunnel = tunnel
         tunnelViewModel = TunnelViewModel(tunnelConfiguration: tunnel.tunnelConfiguration)
-        onDemandViewModel = ActivateOnDemandViewModel(tunnel: tunnel)
         super.init(style: .grouped)
         loadSections()
     }
@@ -70,7 +60,6 @@ class TunnelEditTableViewController: UITableViewController {
         self.tunnelsManager = tunnelsManager
         tunnel = nil
         tunnelViewModel = TunnelViewModel(tunnelConfiguration: nil)
-        onDemandViewModel = ActivateOnDemandViewModel()
         super.init(style: .grouped)
         loadSections()
     }
@@ -100,7 +89,6 @@ class TunnelEditTableViewController: UITableViewController {
         interfaceFieldsBySection.forEach { _ in sections.append(.interface) }
         tunnelViewModel.peersData.forEach { sections.append(.peer($0)) }
         sections.append(.addPeer)
-        sections.append(.onDemand)
     }
 
     @objc func saveTapped() {
@@ -113,10 +101,9 @@ class TunnelEditTableViewController: UITableViewController {
             ErrorPresenter.showErrorAlert(title: alertTitle, message: errorMessage, from: self)
             tableView.reloadData() // Highlight erroring fields
         case .saved(let tunnelConfiguration):
-            let onDemandOption = onDemandViewModel.toOnDemandOption()
             if let tunnel = tunnel {
                 // We're modifying an existing tunnel
-                tunnelsManager.modify(tunnel: tunnel, tunnelConfiguration: tunnelConfiguration, onDemandOption: onDemandOption) { [weak self] error in
+                tunnelsManager.modify(tunnel: tunnel, tunnelConfiguration: tunnelConfiguration) { [weak self] error in
                     if let error = error {
                         ErrorPresenter.showErrorAlert(error: error, from: self)
                     } else {
@@ -126,7 +113,7 @@ class TunnelEditTableViewController: UITableViewController {
                 }
             } else {
                 // We're adding a new tunnel
-                tunnelsManager.add(tunnelConfiguration: tunnelConfiguration, onDemandOption: onDemandOption) { [weak self] result in
+                tunnelsManager.add(tunnelConfiguration: tunnelConfiguration) { [weak self] result in
                     switch result {
                     case .failure(let error):
                         ErrorPresenter.showErrorAlert(error: error, from: self)
@@ -161,12 +148,6 @@ extension TunnelEditTableViewController {
             return peerFieldsToShow.count
         case .addPeer:
             return 1
-        case .onDemand:
-            if onDemandViewModel.isWiFiInterfaceEnabled {
-                return 3
-            } else {
-                return 2
-            }
         }
     }
 
@@ -178,8 +159,6 @@ extension TunnelEditTableViewController {
             return tr("tunnelSectionTitlePeer")
         case .addPeer:
             return nil
-        case .onDemand:
-            return tr("tunnelSectionTitleOnDemand")
         }
     }
 
@@ -191,8 +170,6 @@ extension TunnelEditTableViewController {
             return peerCell(for: tableView, at: indexPath, with: peerData)
         case .addPeer:
             return addPeerCell(for: tableView, at: indexPath)
-        case .onDemand:
-            return onDemandCell(for: tableView, at: indexPath)
         }
     }
 
@@ -429,34 +406,6 @@ extension TunnelEditTableViewController {
         return cell
     }
 
-    private func onDemandCell(for tableView: UITableView, at indexPath: IndexPath) -> UITableViewCell {
-        let field = onDemandFields[indexPath.row]
-        if indexPath.row < 2 {
-            let cell: SwitchCell = tableView.dequeueReusableCell(for: indexPath)
-            cell.message = field.localizedUIString
-            cell.isOn = onDemandViewModel.isEnabled(field: field)
-            cell.onSwitchToggled = { [weak self] isOn in
-                guard let self = self else { return }
-                self.onDemandViewModel.setEnabled(field: field, isEnabled: isOn)
-                let section = self.sections.firstIndex { $0 == .onDemand }!
-                let indexPath = IndexPath(row: 2, section: section)
-                if field == .wiFiInterface {
-                    if isOn {
-                        tableView.insertRows(at: [indexPath], with: .fade)
-                    } else {
-                        tableView.deleteRows(at: [indexPath], with: .fade)
-                    }
-                }
-            }
-            return cell
-        } else {
-            let cell: ChevronCell = tableView.dequeueReusableCell(for: indexPath)
-            cell.message = field.localizedUIString
-            cell.detailMessage = onDemandViewModel.localizedSSIDDescription
-            return cell
-        }
-    }
-
     func appendEmptyPeer() -> IndexSet {
         tunnelViewModel.appendEmptyPeer()
         loadSections()
@@ -473,37 +422,6 @@ extension TunnelEditTableViewController {
 
 extension TunnelEditTableViewController {
     override func tableView(_ tableView: UITableView, willSelectRowAt indexPath: IndexPath) -> IndexPath? {
-        if case .onDemand = sections[indexPath.section], indexPath.row == 2 {
-            return indexPath
-        } else {
-            return nil
-        }
-    }
-
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        switch sections[indexPath.section] {
-        case .onDemand:
-            assert(indexPath.row == 2)
-            tableView.deselectRow(at: indexPath, animated: true)
-            let ssidOptionVC = SSIDOptionEditTableViewController(option: onDemandViewModel.ssidOption, ssids: onDemandViewModel.selectedSSIDs)
-            ssidOptionVC.delegate = self
-            navigationController?.pushViewController(ssidOptionVC, animated: true)
-        default:
-            assertionFailure()
-        }
-    }
-}
-
-extension TunnelEditTableViewController: SSIDOptionEditTableViewControllerDelegate {
-    func ssidOptionSaved(option: ActivateOnDemandViewModel.OnDemandSSIDOption, ssids: [String]) {
-        onDemandViewModel.selectedSSIDs = ssids
-        onDemandViewModel.ssidOption = option
-        onDemandViewModel.fixSSIDOption()
-        if let onDemandSection = sections.firstIndex(where: { $0 == .onDemand }) {
-            if let ssidRowIndex = onDemandFields.firstIndex(of: .ssid) {
-                let indexPath = IndexPath(row: ssidRowIndex, section: onDemandSection)
-                tableView.reloadRows(at: [indexPath], with: .none)
-            }
-        }
+        return nil
     }
 }
