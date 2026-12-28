@@ -349,6 +349,9 @@ class TunnelsManager {
             tunnel.name = tunnelName
         }
 
+        let restoreOldSettings = tunnelProviderManager.settingsRestorer()
+        let oldProto = tunnelProviderManager.protocolConfiguration as? NETunnelProviderProtocol
+
         var isTunnelConfigurationChanged = false
         if tunnelProviderManager.tunnelConfiguration != tunnelConfiguration {
             guard tunnelProviderManager.setTunnelConfiguration(tunnelConfiguration) else {
@@ -374,10 +377,16 @@ class TunnelsManager {
 
         tunnelProviderManager.saveToPreferences { [weak self] error in
             if let error = error {
-                // TODO: the passwordReference for the old one has already been removed at this point and we can't easily roll back!
                 wg_log(.error, message: "Modify: Saving configuration failed: \(error)")
+                // Both keychain entries stay. The next launch deletes the one
+                // that the VPN entry does not refer to.
+                restoreOldSettings()
+                if isNameChanged { tunnel.name = oldName }
                 completionHandler(TunnelsManagerError.systemErrorOnModifyTunnel(systemError: error))
                 return
+            }
+            if isTunnelConfigurationChanged {
+                oldProto?.destroyConfigurationReference()
             }
             guard let self = self else { return }
             #if os(macOS)
@@ -426,11 +435,9 @@ class TunnelsManager {
     func remove(tunnel: TunnelContainer, completionHandler: @escaping (TunnelsManagerError?) -> Void) {
         let tunnelProviderManager = tunnel.tunnelProvider
         #if os(macOS)
-        if tunnel.isTunnelAvailableToUser {
-            (tunnelProviderManager.protocolConfiguration as? NETunnelProviderProtocol)?.destroyConfigurationReference()
-        }
+        let ownProto = tunnel.isTunnelAvailableToUser ? tunnelProviderManager.protocolConfiguration as? NETunnelProviderProtocol : nil
         #elseif os(iOS)
-        (tunnelProviderManager.protocolConfiguration as? NETunnelProviderProtocol)?.destroyConfigurationReference()
+        let ownProto = tunnelProviderManager.protocolConfiguration as? NETunnelProviderProtocol
         #else
         #error("Unimplemented")
         #endif
@@ -440,6 +447,7 @@ class TunnelsManager {
                 completionHandler(TunnelsManagerError.systemErrorOnRemoveTunnel(systemError: error))
                 return
             }
+            ownProto?.destroyConfigurationReference()
             if let self = self, let index = self.tunnels.firstIndex(of: tunnel) {
                 self.tunnels.remove(at: index)
                 #if os(macOS)
@@ -972,14 +980,30 @@ extension NETunnelProviderManager {
         return config
     }
 
-    /// Saves the configuration in the keychain. If that fails, it returns false
-    /// and changes nothing: the old keychain entry is still valid.
+    /// Saves the configuration in a new keychain entry. If that fails, it
+    /// returns false and changes nothing. The caller deletes the old entry when
+    /// macOS has saved the reference to the new one.
     func setTunnelConfiguration(_ tunnelConfiguration: TunnelConfiguration) -> Bool {
-        guard let proto = NETunnelProviderProtocol(tunnelConfiguration: tunnelConfiguration, previouslyFrom: protocolConfiguration) else { return false }
+        guard let proto = NETunnelProviderProtocol(tunnelConfiguration: tunnelConfiguration) else { return false }
         protocolConfiguration = proto
         localizedDescription = tunnelConfiguration.name
         objc_setAssociatedObject(self, &NETunnelProviderManager.cachedConfigKey, tunnelConfiguration, objc_AssociationPolicy.OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         return true
+    }
+
+    /// Returns a function that restores the present settings, for the case that
+    /// macOS refuses to save new ones.
+    func settingsRestorer() -> () -> Void {
+        let (proto, name, configuration) = (protocolConfiguration, localizedDescription, tunnelConfiguration)
+        let (rules, isOnDemand, isOn) = (onDemandRules, isOnDemandEnabled, isEnabled)
+        return {
+            self.protocolConfiguration = proto
+            self.localizedDescription = name
+            self.onDemandRules = rules
+            self.isOnDemandEnabled = isOnDemand
+            self.isEnabled = isOn
+            objc_setAssociatedObject(self, &NETunnelProviderManager.cachedConfigKey, configuration, objc_AssociationPolicy.OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        }
     }
 
     #if os(macOS)

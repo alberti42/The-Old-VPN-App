@@ -12,9 +12,9 @@ enum PacketTunnelProviderError: String, Error {
 }
 
 extension NETunnelProviderProtocol {
-    convenience init?(tunnelConfiguration: TunnelConfiguration, previouslyFrom old: NEVPNProtocol? = nil) {
+    convenience init?(tunnelConfiguration: TunnelConfiguration) {
         guard let name = tunnelConfiguration.name else { return nil }
-        guard let reference = Keychain.makeReference(containing: tunnelConfiguration.asWgQuickConfig(), called: name, previouslyReferencedBy: old?.passwordReference) else { return nil }
+        guard let reference = Keychain.makeReference(containing: tunnelConfiguration.asWgQuickConfig(), called: name) else { return nil }
         self.init(tunnelConfiguration: tunnelConfiguration, passwordReference: reference)
     }
 
