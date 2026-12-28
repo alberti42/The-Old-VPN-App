@@ -23,6 +23,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The app keeps the comments, the blank lines and the order of the lines in a configuration when you import, edit or export it, or update its keys. Before, it removed the comments. When a value changes, it rewrites only the lines of that value. If only comments change, an active tunnel keeps running.
 - Texts that this fork added, and that are not translated, appear in English instead of as internal names such as `tunnelInterfaceDNSMatchDomains`.
 
+### Fixed
+
+- A tunnel stays in the app, with its keys, when its VPN entry is deleted in System Settings. The app creates the entry again when you switch the tunnel on. Before, the app dropped the tunnel, and its next launch deleted the keys.
+
 ## [2.2.0] - 2026-12-22
 
 ### Changed

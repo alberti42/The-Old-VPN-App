@@ -13,15 +13,18 @@ enum PacketTunnelProviderError: String, Error {
 
 extension NETunnelProviderProtocol {
     convenience init?(tunnelConfiguration: TunnelConfiguration, previouslyFrom old: NEVPNProtocol? = nil) {
+        guard let name = tunnelConfiguration.name else { return nil }
+        guard let reference = Keychain.makeReference(containing: tunnelConfiguration.asWgQuickConfig(), called: name, previouslyReferencedBy: old?.passwordReference) else { return nil }
+        self.init(tunnelConfiguration: tunnelConfiguration, passwordReference: reference)
+    }
+
+    /// For a configuration that is in the keychain already.
+    convenience init?(tunnelConfiguration: TunnelConfiguration, passwordReference reference: Data) {
         self.init()
 
-        guard let name = tunnelConfiguration.name else { return nil }
         guard let appId = Bundle.main.bundleIdentifier else { return nil }
         providerBundleIdentifier = "\(appId).network-extension"
-        passwordReference = Keychain.makeReference(containing: tunnelConfiguration.asWgQuickConfig(), called: name, previouslyReferencedBy: old?.passwordReference)
-        if passwordReference == nil {
-            return nil
-        }
+        passwordReference = reference
         #if os(macOS)
         providerConfiguration = ["UID": getuid()]
         #endif
