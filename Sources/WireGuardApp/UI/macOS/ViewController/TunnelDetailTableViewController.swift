@@ -84,6 +84,9 @@ class TunnelDetailTableViewController: NSViewController {
         button.title = tr("openRenewalPageButtonTitle")
         button.setButtonType(.momentaryPushIn)
         button.bezelStyle = .rounded
+        // Shorten the title instead of moving the divider next to the tunnels list.
+        button.lineBreakMode = .byTruncatingTail
+        button.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(210), for: .horizontal)
         return button
     }()
 
@@ -92,6 +95,9 @@ class TunnelDetailTableViewController: NSViewController {
         button.title = tr("updateKeysButtonTitle")
         button.setButtonType(.momentaryPushIn)
         button.bezelStyle = .rounded
+        // As above. This title is shortened first.
+        button.lineBreakMode = .byTruncatingTail
+        button.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(200), for: .horizontal)
         button.toolTip = tr("macToolTipUpdateKeys")
         return button
     }()

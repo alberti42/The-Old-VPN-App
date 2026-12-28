@@ -326,6 +326,7 @@ This app is a community effort. These people wrote code or translations that it 
 - [@sebastianlivoni](https://github.com/sebastianlivoni)
 - [@slarew](https://github.com/slarew)
 - [@stevejmason](https://github.com/stevejmason)
+- [@yoandysse](https://github.com/yoandysse)
 
 [CHANGELOG.md](CHANGELOG.md) says who contributed what. To contribute, open a pull request here.
 
