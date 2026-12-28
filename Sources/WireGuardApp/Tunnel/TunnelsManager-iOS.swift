@@ -206,7 +206,10 @@ class TunnelsManager {
         let oldReference = tunnel.passwordReference
         var newReference = oldReference
         let wgQuickConfig = tunnelConfiguration.asWgQuickConfig()
-        let isConfigurationChanged = tunnel.tunnelConfiguration?.asWgQuickConfig() != wgQuickConfig
+        let oldConfiguration = tunnel.tunnelConfiguration
+        let isConfigurationChanged = oldConfiguration?.asWgQuickConfig() != wgQuickConfig
+        // Comments and the renewal page do not change the VPN.
+        let isRestartNeeded = oldConfiguration?.interface != tunnelConfiguration.interface || oldConfiguration?.peers != tunnelConfiguration.peers
         if isConfigurationChanged {
             guard let reference = Keychain.makeReference(containing: wgQuickConfig, called: newName) else {
                 completionHandler(.systemErrorOnModifyTunnel(systemError: NEVPNError(.configurationReadWriteFailed)))
@@ -237,7 +240,7 @@ class TunnelsManager {
         }
         tunnelsListDelegate?.tunnelModified(at: tunnels.firstIndex(of: tunnel)!)
 
-        if isConfigurationChanged && tunnel.status != .inactive {
+        if isRestartNeeded && tunnel.status != .inactive {
             restartVPN()
         } else {
             refreshStatuses()
