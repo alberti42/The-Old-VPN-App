@@ -163,6 +163,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateCancel
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        tunnelsManager?.rememberTunnelsInOperation()
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ application: NSApplication) -> Bool {
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(200)) { [weak self] in
             self?.setDockIconAndMainMenuVisibility(isVisible: false)

@@ -46,8 +46,11 @@ class TunnelsTracker {
     }
 
     func observeStatus(of tunnel: TunnelContainer) -> AnyObject {
-        return tunnel.observe(\.status) { [weak self] _, _ in
+        return tunnel.observe(\.status) { [weak self] tunnel, _ in
             guard let self = self else { return }
+            if tunnel.status == .activating {
+                self.tunnelsManager.rememberTunnelsInOperation()
+            }
             // Always reassign, so that observers get to update their
             // presentation even when the set of tunnels doesn't change.
             self.tunnelsInOperation = self.tunnelsManager.tunnelsInOperation()

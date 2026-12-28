@@ -35,7 +35,7 @@ class TunnelDetailTableViewController: NSViewController {
 
     static let interfaceFields: [TunnelViewModel.InterfaceField] = [
         .name, .status, .publicKey, .addresses,
-        .listenPort, .mtu, .dns, .dnsMatchDomains, .renewalURL, .toggleStatus
+        .listenPort, .mtu, .dns, .dnsMatchDomains, .renewalURL
     ]
 
     static let peerFields: [TunnelViewModel.PeerField] = [
@@ -56,6 +56,17 @@ class TunnelDetailTableViewController: NSViewController {
         tableView.backgroundColor = .clear
         tableView.selectionHighlightStyle = .none
         return tableView
+    }()
+
+    let toggleStatusButton: NSButton = {
+        let button = NSButton()
+        button.setButtonType(.momentaryPushIn)
+        button.bezelStyle = .rounded
+        button.toolTip = tr("macToolTipToggleStatus")
+        // Shorten a long title instead of widening the window.
+        button.lineBreakMode = .byTruncatingTail
+        button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return button
     }()
 
     let editButton: NSButton = {
@@ -112,6 +123,7 @@ class TunnelDetailTableViewController: NSViewController {
     private var tableViewModelRows = [TableViewModelRow]()
 
     private var statusObservationToken: AnyObject?
+    private var toggleStatusButtonObservationTokens = [AnyObject]()
     private var tunnelEditVC: TunnelEditViewController?
     private var reloadRuntimeConfigurationTimer: Timer?
 
@@ -141,6 +153,15 @@ class TunnelDetailTableViewController: NSViewController {
     override func loadView() {
         tableView.dataSource = self
         tableView.delegate = self
+
+        toggleStatusButton.target = self
+        toggleStatusButton.action = #selector(handleToggleActiveStatusAction)
+        updateToggleStatusButton()
+        toggleStatusButtonObservationTokens = [
+            tunnel.observe(\.status) { [weak self] _, _ in self?.updateToggleStatusButton() },
+            tunnel.observe(\.isActivateOnDemandEnabled) { [weak self] _, _ in self?.updateToggleStatusButton() },
+            tunnel.observe(\.hasOnDemandRules) { [weak self] _, _ in self?.updateToggleStatusButton() }
+        ]
 
         editButton.target = self
         editButton.action = #selector(handleEditTunnelAction)
@@ -172,9 +193,11 @@ class TunnelDetailTableViewController: NSViewController {
         containerView.addLayoutGuide(bottomControlsContainer)
         containerView.addSubview(box)
         containerView.addSubview(scrollView)
+        containerView.addSubview(toggleStatusButton)
         containerView.addSubview(buttons)
         box.translatesAutoresizingMaskIntoConstraints = false
         scrollView.translatesAutoresizingMaskIntoConstraints = false
+        toggleStatusButton.translatesAutoresizingMaskIntoConstraints = false
         buttons.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
@@ -187,7 +210,10 @@ class TunnelDetailTableViewController: NSViewController {
             scrollView.bottomAnchor.constraint(equalTo: bottomControlsContainer.topAnchor),
             bottomControlsContainer.bottomAnchor.constraint(equalTo: containerView.bottomAnchor),
             buttons.trailingAnchor.constraint(equalTo: bottomControlsContainer.trailingAnchor, constant: -1),
-            buttons.leadingAnchor.constraint(greaterThanOrEqualTo: bottomControlsContainer.leadingAnchor),
+            toggleStatusButton.leadingAnchor.constraint(equalTo: bottomControlsContainer.leadingAnchor, constant: 1),
+            toggleStatusButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 100),
+            toggleStatusButton.firstBaselineAnchor.constraint(equalTo: editButton.firstBaselineAnchor),
+            buttons.leadingAnchor.constraint(greaterThanOrEqualTo: toggleStatusButton.trailingAnchor, constant: 8),
             bottomControlsContainer.bottomAnchor.constraint(equalTo: buttons.bottomAnchor, constant: 1)
         ])
 
@@ -211,7 +237,7 @@ class TunnelDetailTableViewController: NSViewController {
 
         var interfaceSection = [(isVisible: Bool, modelRow: TableViewModelRow)]()
         for field in TunnelDetailTableViewController.interfaceFields {
-            let isStatus = field == .status || field == .toggleStatus
+            let isStatus = field == .status
             let isEmpty = tunnelViewModel.interfaceData[field].isEmpty
             interfaceSection.append((isVisible: isStatus || !isEmpty, modelRow: .interfaceFieldRow(field)))
         }
@@ -256,6 +282,11 @@ class TunnelDetailTableViewController: NSViewController {
             self.presentAsSheet(tunnelEditVC)
             self.tunnelEditVC = tunnelEditVC
         }
+    }
+
+    private func updateToggleStatusButton() {
+        toggleStatusButton.title = TunnelDetailTableViewController.localizedToggleStatusActionText(for: tunnel)
+        toggleStatusButton.isEnabled = (tunnel.hasOnDemandRules || tunnel.status == .active || tunnel.status == .inactive)
     }
 
     private func updateOpenRenewalPageButton() {
@@ -469,8 +500,6 @@ extension TunnelDetailTableViewController: NSTableViewDelegate {
         case .interfaceFieldRow(let field):
             if field == .status {
                 return statusCell()
-            } else if field == .toggleStatus {
-                return toggleStatusCell()
             } else {
                 let cell: KeyValueRow = tableView.dequeueReusableCell()
                 let localizedKeyString = modelRow.isTitleRow() ? modelRow.localizedSectionKeyString() : field.localizedUIString
@@ -526,25 +555,6 @@ extension TunnelDetailTableViewController: NSTableViewDelegate {
             guard let cell = cell else { return }
             cell.value = TunnelDetailTableViewController.localizedStatusDescription(for: tunnel)
             cell.valueImage = TunnelDetailTableViewController.image(for: tunnel)
-        }
-        cell.statusObservationToken = tunnel.observe(\.status, changeHandler: changeHandler)
-        cell.isOnDemandEnabledObservationToken = tunnel.observe(\.isActivateOnDemandEnabled, changeHandler: changeHandler)
-        cell.hasOnDemandRulesObservationToken = tunnel.observe(\.hasOnDemandRules, changeHandler: changeHandler)
-        return cell
-    }
-
-    func toggleStatusCell() -> NSView {
-        let cell: ButtonRow = tableView.dequeueReusableCell()
-        cell.buttonTitle = TunnelDetailTableViewController.localizedToggleStatusActionText(for: tunnel)
-        cell.isButtonEnabled = (tunnel.hasOnDemandRules || tunnel.status == .active || tunnel.status == .inactive)
-        cell.buttonToolTip = tr("macToolTipToggleStatus")
-        cell.onButtonClicked = { [weak self] in
-            self?.handleToggleActiveStatusAction()
-        }
-        let changeHandler: (TunnelContainer, Any) -> Void = { [weak cell] tunnel, _ in
-            guard let cell = cell else { return }
-            cell.buttonTitle = TunnelDetailTableViewController.localizedToggleStatusActionText(for: tunnel)
-            cell.isButtonEnabled = (tunnel.hasOnDemandRules || tunnel.status == .active || tunnel.status == .inactive)
         }
         cell.statusObservationToken = tunnel.observe(\.status, changeHandler: changeHandler)
         cell.isOnDemandEnabledObservationToken = tunnel.observe(\.isActivateOnDemandEnabled, changeHandler: changeHandler)
