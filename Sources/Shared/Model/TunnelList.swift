@@ -27,6 +27,10 @@ struct TunnelList: Codable, Equatable {
     /// the other keeps them all. They run again only if the user asks for it.
     var previous: [String]?
 
+    /// The VPN entries of earlier versions whose tunnels are in the list, by the
+    /// reference or a hash of their configuration, as long as iOS has them.
+    var importedEntries: [Data]?
+
     var switchedOnTunnels: [Tunnel] {
         return switchedOn.compactMap { name in tunnels.first { $0.name == name } }
     }

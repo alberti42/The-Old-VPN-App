@@ -2,6 +2,7 @@
 // Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
 // Copyright © 2026 Andrea Alberti. All Rights Reserved.
 
+import CryptoKit
 import Foundation
 import NetworkExtension
 
@@ -38,6 +39,16 @@ class TunnelsManager {
     private var statusObservationToken: NotificationToken?
     private var configurationsObservationToken: NotificationToken?
 
+    /// Whether the user switched off the last tunnel, and the VPN has not
+    /// stopped yet. iOS reports that later, and the list keeps the name.
+    private var isSwitchingOff = false
+    /// When the app, or on-demand activation, last started the VPN. iOS reports
+    /// the start later, and until then the VPN cannot be stopped.
+    private var startTime: Date?
+    /// The on-demand activation that the last switch asks for, until it is saved.
+    private var wantedOnDemand: Bool?
+    private var onDemandCompletionHandlers = [(Error?) -> Void]()
+
     /// Whether to start the VPN as soon as it has stopped.
     private var shouldStartWhenStopped = false
     /// Whether the switched-on tunnels changed while the VPN was connecting.
@@ -45,6 +56,8 @@ class TunnelsManager {
 
     /// Identifies the start that the app is waiting for, if any.
     private var activationAttemptId: String?
+    /// Whether iOS has reported that this start began.
+    private var hasActivationBegun = false
     private var activationTimer: Timer?
 
     private init(list: TunnelList, vpn: NETunnelProviderManager?) {
@@ -86,10 +99,10 @@ class TunnelsManager {
                 try migration.importTunnels(into: &list)
                 // Without a file, the keychain entries belong to an earlier
                 // installation of the app, unless it has a VPN entry.
-                let canDeleteOtherKeys = (savedList != nil || managers.isEmpty || !migration.managers.isEmpty) && !migration.hasUnreadableTunnels
-                migration.replaceEntries(with: managers.first { $0.isVPNOfAllTunnels }) { vpn, isComplete in
-                    if canDeleteOtherKeys && isComplete {
-                        Keychain.deleteReferences(except: Set(list.tunnels.map { $0.passwordReference }))
+                let canDeleteOtherKeys = savedList != nil || managers.isEmpty || !migration.managers.isEmpty
+                migration.replaceEntries(with: managers.first { $0.isVPNOfAllTunnels }) { vpn, remainingEntries in
+                    if canDeleteOtherKeys {
+                        Keychain.deleteReferences(except: Set(list.tunnels.map { $0.passwordReference } + remainingEntries.compactMap { $0.protocolConfiguration?.passwordReference }))
                     }
                     RecentTunnelsTracker.cleanupTunnels(except: Set(list.tunnels.map { $0.name }))
                     completionHandler(.success(TunnelsManager(list: list, vpn: vpn)))
@@ -317,7 +330,7 @@ class TunnelsManager {
     }
 
     private var isOnDemandEnabled: Bool {
-        return vpn.map { $0.isOnDemandEnabled && $0.isEnabled } ?? false
+        return wantedOnDemand ?? vpn.map { $0.isOnDemandEnabled && $0.isEnabled } ?? false
     }
 
     func setOnDemandOption(_ option: ActivateOnDemandOption, completionHandler: @escaping (TunnelsManagerError?) -> Void) {
@@ -330,9 +343,8 @@ class TunnelsManager {
                 completionHandler(error.map { .systemErrorOnModifyTunnel(systemError: $0) })
                 return
             }
-            let isRunning = self.tunnels.contains { $0.status != .inactive }
             option.apply(on: vpn)
-            if option != .off && isRunning { vpn.isOnDemandEnabled = true }
+            if option != .off && self.isAnyTunnelSwitchedOn { vpn.isOnDemandEnabled = true }
             self.save(vpn) { error in
                 self.refreshStatuses()
                 completionHandler(error.map { .systemErrorOnModifyTunnel(systemError: $0) })
@@ -340,14 +352,34 @@ class TunnelsManager {
         }
     }
 
+    /// Saves one change at a time: loading the entry after an earlier one would
+    /// otherwise undo a later one. The handlers are called after the last.
     private func setOnDemandEnabled(_ isEnabled: Bool, completionHandler: @escaping (Error?) -> Void) {
-        guard let vpn = vpn, vpn.isOnDemandEnabled != isEnabled || (isEnabled && !vpn.isEnabled) else {
+        guard let vpn = vpn, wantedOnDemand != nil || vpn.isOnDemandEnabled != isEnabled || (isEnabled && !vpn.isEnabled) else {
             completionHandler(nil)
             return
         }
+        let isSaving = wantedOnDemand != nil
+        wantedOnDemand = isEnabled
+        onDemandCompletionHandlers.append(completionHandler)
+        if !isSaving { saveWantedOnDemand(isEnabled, in: vpn) }
+    }
+
+    private func saveWantedOnDemand(_ isEnabled: Bool, in vpn: NETunnelProviderManager) {
         vpn.isOnDemandEnabled = isEnabled
         if isEnabled { vpn.isEnabled = true }
-        save(vpn, completionHandler: completionHandler)
+        save(vpn) { [weak self] error in
+            guard let self = self else { return }
+            if let wanted = self.wantedOnDemand, wanted != isEnabled, self.vpn === vpn {
+                self.saveWantedOnDemand(wanted, in: vpn)
+                return
+            }
+            self.startTime = Date() // iOS may have started the VPN just before.
+            self.wantedOnDemand = nil
+            let completionHandlers = self.onDemandCompletionHandlers
+            self.onDemandCompletionHandlers = []
+            completionHandlers.forEach { $0(error) }
+        }
     }
 
     // MARK: Switching tunnels on and off
@@ -375,6 +407,7 @@ class TunnelsManager {
                 list.switchedOn = (isAnotherOneOn ? list.switchedOn : []) + newTunnels.map { $0.name }
                 list.previous = list.switchedOn
             }
+            isSwitchingOff = false
         } catch {
             activationDelegate?.tunnelActivationAttemptFailed(tunnel: firstTunnel, error: .failedWhileSaving(systemError: error))
             return
@@ -388,14 +421,24 @@ class TunnelsManager {
                 }
                 self?.refreshStatuses()
             }
+            refreshStatuses()
         } else if isAnotherOneOn {
             restartVPN()
-        } else if vpn?.connection.status == .disconnecting {
+        } else if hasVPNStopped {
+            startVPN()
+        } else {
+            // The user has just switched off the other tunnels.
             shouldStartWhenStopped = true
             refreshStatuses()
-        } else {
-            startVPN()
         }
+    }
+
+    private var hasVPNStopped: Bool {
+        return [nil, .disconnected, .invalid].contains(vpn?.connection.status)
+    }
+
+    private var isStartPending: Bool {
+        return startTime.map { Date().timeIntervalSince($0) < 5 } ?? false
     }
 
     var isAnyTunnelSwitchedOn: Bool {
@@ -464,6 +507,10 @@ class TunnelsManager {
     /// Runs the VPN again, so that the extension runs the tunnels that are now
     /// switched on, with their present configurations.
     private func restartVPN() {
+        guard !isSwitchingOff else {
+            refreshStatuses()
+            return
+        }
         switch vpn?.connection.status {
         case .connected, .reasserting:
             shouldStartWhenStopped = true
@@ -480,10 +527,14 @@ class TunnelsManager {
         shouldStartWhenStopped = false
         shouldRestartWhenConnected = false
         endActivationAttempt()
+        isSwitchingOff = true
         setOnDemandEnabled(false) { [weak self] _ in
-            self?.vpn?.connection.stopVPNTunnel()
-            self?.refreshStatuses()
+            guard let self = self else { return }
+            self.vpn?.connection.stopVPNTunnel()
+            if self.hasVPNStopped && !self.isStartPending { self.isSwitchingOff = false }
+            self.refreshStatuses()
         }
+        refreshStatuses()
     }
 
     private func startVPN(attempt: Int = 1, lastError: Error? = nil) {
@@ -497,6 +548,7 @@ class TunnelsManager {
             fail(.failedBecauseOfTooManyErrors(lastSystemError: lastError))
             return
         }
+        if activationAttemptId == nil { hasActivationBegun = false }
         let attemptId = activationAttemptId ?? UUID().uuidString
         activationAttemptId = attemptId
         refreshStatuses()
@@ -522,6 +574,7 @@ class TunnelsManager {
             return
         }
         do {
+            startTime = Date()
             wg_log(.debug, message: "Starting the VPN with \(list.switchedOn.map { "'\($0)'" }.joined(separator: ", "))")
             try vpn.connection.startVPNTunnel(options: ["activationAttemptId": attemptId as NSString])
             observeActivationAttempt()
@@ -542,6 +595,7 @@ class TunnelsManager {
         activationTimer?.invalidate()
         activationTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             guard let status = self?.vpn?.connection.status, [.connected, .disconnected, .invalid].contains(status) else { return }
+            self?.hasActivationBegun = true
             self?.vpnStatusChanged()
         }
     }
@@ -559,6 +613,21 @@ class TunnelsManager {
         }
         let status = vpn.connection.status
         wg_log(.debug, message: "VPN connection status changed to '\(status)'")
+        if !hasVPNStopped {
+            hasActivationBegun = true
+        } else if activationAttemptId != nil && !hasActivationBegun {
+            return // A late report of the stop before this start. If the start failed, the timer finds out.
+        }
+        if hasVPNStopped {
+            // Until on-demand activation is saved as off, iOS can start the VPN again.
+            if wantedOnDemand == nil { isSwitchingOff = false }
+        } else if isSwitchingOff && status != .disconnecting && wantedOnDemand == nil {
+            if isStartPending {
+                vpn.connection.stopVPNTunnel()
+            } else if status == .connecting {
+                isSwitchingOff = false // The user started the VPN in the iOS settings.
+            }
+        }
 
         if let attemptId = activationAttemptId, [.connected, .disconnected, .invalid].contains(status) {
             endActivationAttempt()
@@ -594,7 +663,9 @@ class TunnelsManager {
     func refreshStatuses() {
         #if !targetEnvironment(simulator)
         var status = vpn.map { TunnelStatus(from: $0.connection.status) } ?? .inactive
-        if shouldStartWhenStopped {
+        if isSwitchingOff {
+            if status != .inactive { status = .deactivating }
+        } else if shouldStartWhenStopped {
             status = .restarting
         } else if status == .inactive && activationAttemptId != nil {
             status = .activating
@@ -602,7 +673,7 @@ class TunnelsManager {
         for tunnel in tunnels {
             let isSwitchedOn = list.switchedOn.contains(tunnel.name)
             tunnel.update(status: isSwitchedOn ? status : .inactive,
-                          isActivateOnDemandEnabled: isSwitchedOn && isOnDemandEnabled,
+                          isActivateOnDemandEnabled: isSwitchedOn && isOnDemandEnabled && !isSwitchingOff,
                           hasOnDemandRules: hasOnDemandRules)
         }
         tunnelsListDelegate?.tunnelStatusesRefreshed()
@@ -775,10 +846,6 @@ private class Migration {
     let managers: [NETunnelProviderManager]
     private var importedManagers = [NETunnelProviderManager]()
 
-    var hasUnreadableTunnels: Bool {
-        return importedManagers.count < managers.count
-    }
-
     init(managers: [NETunnelProviderManager]) {
         self.managers = managers
     }
@@ -788,10 +855,19 @@ private class Migration {
     func importTunnels(into list: inout TunnelList) throws {
         var newList = list
         var newReferences = [Data]()
+        var importedEntries = [Data]()
         for manager in managers {
             let name = manager.localizedDescription ?? "Unnamed"
             guard let wgQuickConfig = (manager.protocolConfiguration as? NETunnelProviderProtocol)?.asTunnelConfiguration()?.asWgQuickConfig() else {
                 wg_log(.error, message: "Unable to read the configuration of the VPN entry '\(name)'; it stays")
+                continue
+            }
+            // iOS can refuse to remove an entry. The user may have changed or
+            // deleted its tunnel in the app since then.
+            let entry = manager.protocolConfiguration?.passwordReference ?? Data(SHA256.hash(data: Data(wgQuickConfig.utf8)))
+            if list.importedEntries?.contains(entry) == true {
+                importedEntries.append(entry)
+                importedManagers.append(manager)
                 continue
             }
             var newName = name
@@ -811,8 +887,10 @@ private class Migration {
                 if manager.isEnabled && newList.switchedOn.isEmpty { newList.switchedOn = [newName] }
                 wg_log(.info, message: "Moved the VPN entry '\(name)' to the list of tunnels")
             }
+            importedEntries.append(entry)
             importedManagers.append(manager)
         }
+        newList.importedEntries = importedEntries.isEmpty ? nil : importedEntries
         guard newList != list else { return }
         do {
             try newList.save()
@@ -825,11 +903,11 @@ private class Migration {
     }
 
     /// Creates the VPN entry of all tunnels, unless `vpn` is it, and then
-    /// removes the entries of the imported ones. Reports whether all of that
-    /// worked; if not, the next launch of the app tries it again.
-    func replaceEntries(with vpn: NETunnelProviderManager?, completionHandler: @escaping (NETunnelProviderManager?, Bool) -> Void) {
+    /// removes the entries of the imported ones. Reports the entries that remain:
+    /// their keys must stay, and the next launch of the app tries it again.
+    func replaceEntries(with vpn: NETunnelProviderManager?, completionHandler: @escaping (NETunnelProviderManager?, [NETunnelProviderManager]) -> Void) {
         guard !importedManagers.isEmpty else {
-            completionHandler(vpn, true)
+            completionHandler(vpn, managers)
             return
         }
         guard let vpn = vpn else {
@@ -841,25 +919,26 @@ private class Migration {
             vpn.saveAndReload { error in
                 if let error = error {
                     wg_log(.error, message: "Failed to create the VPN entry of all tunnels: \(error)")
-                    completionHandler(nil, false)
+                    completionHandler(nil, self.managers)
                     return
                 }
                 self.replaceEntries(with: vpn, completionHandler: completionHandler)
             }
             return
         }
-        var isComplete = true
+        var remainingEntries = managers
         let group = DispatchGroup()
         for manager in importedManagers {
             group.enter()
             manager.removeFromPreferences { error in
                 if let error = error {
                     wg_log(.error, message: "Failed to remove the VPN entry '\(manager.localizedDescription ?? "")': \(error)")
-                    isComplete = false
+                } else {
+                    remainingEntries.removeAll { $0 === manager }
                 }
                 group.leave()
             }
         }
-        group.notify(queue: .main) { completionHandler(vpn, isComplete) }
+        group.notify(queue: .main) { completionHandler(vpn, remainingEntries) }
     }
 }
