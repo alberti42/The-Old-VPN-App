@@ -105,19 +105,20 @@ class TunnelsManager {
         }
     }
 
-    /// Saved tunnels whose configuration could not be read at launch, for example
-    /// because the keychain was locked. They stay saved, so that the next launch
-    /// tries again and does not delete their keys.
-    private var unreadableTunnels: [(name: String, reference: Data)] = []
+    /// Tunnels of this user that the app cannot show: their configuration could
+    /// not be read at launch, for example because the keychain was locked, or
+    /// another user has a VPN entry of the same name. They stay saved, so that
+    /// the next launch tries again and does not delete their keys.
+    private var hiddenTunnels: [(name: String, reference: Data)] = []
 
     private func saveTunnels() {
         var entries: [[String: Any]] = tunnels.filter { $0.isTunnelAvailableToUser }.compactMap { tunnel in
             guard let reference = tunnel.tunnelProvider.protocolConfiguration?.passwordReference else { return nil }
             return ["name": tunnel.name, "reference": reference]
         }
-        // A new tunnel of the same name replaces the unreadable one.
-        unreadableTunnels.removeAll { unreadable in tunnels.contains { $0.name == unreadable.name } }
-        entries += unreadableTunnels.map { ["name": $0.name, "reference": $0.reference] }
+        // A new tunnel of this user replaces the hidden one of the same name.
+        hiddenTunnels.removeAll { hidden in tunnels.contains { $0.name == hidden.name && $0.isTunnelAvailableToUser } }
+        entries += hiddenTunnels.map { ["name": $0.name, "reference": $0.reference] }
         UserDefaults.standard.set(entries, forKey: TunnelsManager.savedTunnelsKey)
     }
 
@@ -125,13 +126,20 @@ class TunnelsManager {
     /// the user in System Settings, or by macOS when the app was moved to the
     /// Trash.
     private func addTunnelsWithoutVPNEntry() {
-        for (name, reference) in TunnelsManager.savedTunnels where !tunnels.contains(where: { $0.name == name }) {
+        for (name, reference) in TunnelsManager.savedTunnels {
             guard Keychain.verifyReference(called: reference) else { continue }
+            if let tunnel = tunnels.first(where: { $0.name == name }) {
+                if !tunnel.isTunnelAvailableToUser {
+                    wg_log(.error, message: "Another user has a tunnel called '\(name)'")
+                    hiddenTunnels.append((name: name, reference: reference))
+                }
+                continue
+            }
             guard let wgQuickConfig = Keychain.openReference(called: reference),
                   let tunnelConfiguration = try? TunnelConfiguration(fromWgQuickConfig: wgQuickConfig, called: name),
                   let proto = NETunnelProviderProtocol(tunnelConfiguration: tunnelConfiguration, passwordReference: reference) else {
                 wg_log(.error, message: "Unable to read the configuration of tunnel '\(name)', which has no VPN entry")
-                unreadableTunnels.append((name: name, reference: reference))
+                hiddenTunnels.append((name: name, reference: reference))
                 continue
             }
             wg_log(.info, message: "Tunnel '\(name)' has no VPN entry")
@@ -180,9 +188,16 @@ class TunnelsManager {
             }
             for loadedTunnelProvider in loadedTunnelProviders {
                 if let matchingTunnel = self.tunnels.first(where: { loadedTunnelProvider.isEquivalentTo($0) }) {
+                    #if os(macOS)
+                    let ownReference = matchingTunnel.isTunnelAvailableToUser ? matchingTunnel.tunnelProvider.protocolConfiguration?.passwordReference : nil
+                    #endif
                     matchingTunnel.tunnelProvider = loadedTunnelProvider
                     #if os(macOS)
                     matchingTunnel.hasVPNEntry = true
+                    if let reference = ownReference, !matchingTunnel.isTunnelAvailableToUser {
+                        // The VPN entry was deleted, and another user added one of the same name.
+                        self.hiddenTunnels.append((name: matchingTunnel.name, reference: reference))
+                    }
                     #endif
                     matchingTunnel.refreshStatus()
                 } else {
@@ -217,7 +232,10 @@ class TunnelsManager {
         }
 
         let tunnelProviderManager = NETunnelProviderManager()
-        tunnelProviderManager.setTunnelConfiguration(tunnelConfiguration)
+        guard tunnelProviderManager.setTunnelConfiguration(tunnelConfiguration) else {
+            completionHandler(.failure(TunnelsManagerError.systemErrorOnAddTunnel(systemError: NEVPNError(.configurationReadWriteFailed))))
+            return
+        }
         tunnelProviderManager.isEnabled = true
 
         onDemandOption.apply(on: tunnelProviderManager)
@@ -333,7 +351,11 @@ class TunnelsManager {
 
         var isTunnelConfigurationChanged = false
         if tunnelProviderManager.tunnelConfiguration != tunnelConfiguration {
-            tunnelProviderManager.setTunnelConfiguration(tunnelConfiguration)
+            guard tunnelProviderManager.setTunnelConfiguration(tunnelConfiguration) else {
+                if isNameChanged { tunnel.name = oldName }
+                completionHandler(TunnelsManagerError.systemErrorOnModifyTunnel(systemError: NEVPNError(.configurationReadWriteFailed)))
+                return
+            }
             isTunnelConfigurationChanged = true
         }
         tunnelProviderManager.isEnabled = true
@@ -877,10 +899,14 @@ extension NETunnelProviderManager {
         return config
     }
 
-    func setTunnelConfiguration(_ tunnelConfiguration: TunnelConfiguration) {
-        protocolConfiguration = NETunnelProviderProtocol(tunnelConfiguration: tunnelConfiguration, previouslyFrom: protocolConfiguration)
+    /// Saves the configuration in the keychain. If that fails, it returns false
+    /// and changes nothing: the old keychain entry is still valid.
+    func setTunnelConfiguration(_ tunnelConfiguration: TunnelConfiguration) -> Bool {
+        guard let proto = NETunnelProviderProtocol(tunnelConfiguration: tunnelConfiguration, previouslyFrom: protocolConfiguration) else { return false }
+        protocolConfiguration = proto
         localizedDescription = tunnelConfiguration.name
         objc_setAssociatedObject(self, &NETunnelProviderManager.cachedConfigKey, tunnelConfiguration, objc_AssociationPolicy.OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        return true
     }
 
     #if os(macOS)
