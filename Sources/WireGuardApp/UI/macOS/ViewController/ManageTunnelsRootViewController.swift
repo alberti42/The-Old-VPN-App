@@ -9,6 +9,7 @@ class ManageTunnelsRootViewController: NSViewController {
     var tunnelsListVC: TunnelsListTableViewController?
     var tunnelDetailVC: TunnelDetailTableViewController?
     let tunnelDetailContainerView = NSView()
+    private let splitView = NSSplitView()
     var tunnelDetailContentVC: NSViewController?
 
     init(tunnelsManager: TunnelsManager) {
@@ -57,7 +58,6 @@ class ManageTunnelsRootViewController: NSViewController {
             detailWrapperView.widthAnchor.constraint(greaterThanOrEqualToConstant: 320)
         ])
 
-        let splitView = NSSplitView()
         splitView.isVertical = true
         splitView.dividerStyle = .thin
         splitView.addArrangedSubview(tunnelsListView)
@@ -73,17 +73,17 @@ class ManageTunnelsRootViewController: NSViewController {
             splitView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             splitView.trailingAnchor.constraint(equalTo: container.trailingAnchor)
         ])
+    }
 
-        // Set the initial width of the list only the first time, and let
-        // autosaveName restore the user's chosen width afterwards.
+    override func viewWillAppear() {
+        super.viewWillAppear()
+        // Restore the width of the list only now that the window has its size.
+        // In loadView, the list would shrink to its minimum, and autosaveName
+        // would save that width.
+        guard splitView.autosaveName == nil else { return }
+        view.layoutSubtreeIfNeeded()
+        splitView.setPosition(180, ofDividerAt: 0) // The width until the user changes it
         splitView.autosaveName = "ManageTunnelsSplitView"
-        let initialPositionKey = "ManageTunnelsSplitViewInitialPositionSet"
-        if !UserDefaults.standard.bool(forKey: initialPositionKey) {
-            UserDefaults.standard.set(true, forKey: initialPositionKey)
-            DispatchQueue.main.async {
-                splitView.setPosition(180, ofDividerAt: 0)
-            }
-        }
     }
 
     private func setTunnelDetailContentVC(_ contentVC: NSViewController) {
