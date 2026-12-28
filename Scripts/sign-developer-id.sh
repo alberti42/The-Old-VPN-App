@@ -93,4 +93,16 @@ sign "$TMP/extension.entitlements" "$EXT"
 sign "$TMP/app.entitlements" "$APP"
 
 codesign --verify --deep --strict --verbose=2 "$APP"
+
+# macOS refuses to launch an app whose entitlements the profile does not allow,
+# and codesign does not check that.
+for code in "$APP" "$EXT"; do
+    codesign -d --entitlements - --xml "$code" > "$TMP/signed.entitlements" 2>/dev/null
+    value=$(/usr/libexec/PlistBuddy -c "Print :com.apple.developer.networking.networkextension:0" "$TMP/signed.entitlements" 2>/dev/null || true)
+    [ "$value" = packet-tunnel-provider-systemextension ] || { echo "$code has the network extension entitlement '$value'" >&2; exit 1; }
+done
+for code in "$APP" "$EXT" "$HELPER"; do
+    codesign -d --entitlements - --xml "$code" > "$TMP/signed.entitlements" 2>/dev/null
+    if grep -q get-task-allow "$TMP/signed.entitlements"; then echo "$code can be debugged (get-task-allow)" >&2; exit 1; fi
+done
 echo "Signed $APP for Developer ID ($TEAM, $APP_ID)."
