@@ -13,15 +13,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `Scripts/firewall-exception.sh` adds an exception for your tunnels to the firewall of another VPN, such as NordVPN, and loads it again at every start of the Mac. [docs/firewall-exception.md](docs/firewall-exception.md) explains how to use it.
 - **Update keys from clipboard**, next to **Edit**: copy a new configuration from the same server, and the tunnel takes its private key, preshared keys and addresses, and keeps all other settings. It is meant for servers that issue a new configuration for each session, such as eduVPN. The app then clears the clipboard.
 - `RenewalURL` in the new section `[Tunnel]`: the address of the web page where you get a new configuration. The tunnel then has the button **Get new configuration…**, which opens the page in the browser. The official WireGuard apps, `wg-quick` and earlier versions of this fork reject files that contain this section; the export option **Comment out settings that the official WireGuard rejects** covers it.
+- The menu **Language** of the macOS app sets the language of the app without changing the language of the system ([#3](https://github.com/alberti42/The-Old-VPN-App/pull/3), by [@yoandysse](https://github.com/yoandysse)).
 
 ### Changed
 
+- In the Manage Tunnels window, you can drag the divider next to the list of tunnels to make the list wider or narrower. The app remembers the width ([#3](https://github.com/alberti42/The-Old-VPN-App/pull/3), by [@yoandysse](https://github.com/yoandysse)).
 - In the Manage Tunnels window, the button that activates a tunnel is at the bottom, next to the other buttons, instead of between the fields of the interface.
 - Exported tunnels and logs are saved as `tunnels-export.zip` and `vpn-log-….txt` instead of `wireguard-export.zip` and `wireguard-log-….txt`.
 - The keychain entries of the tunnels are called `The Old VPN App: ` plus the name of the tunnel, instead of `WireGuard Tunnel: ` plus the name. The app renames existing entries at its next launch.
 
 ### Fixed
 
+- The Spanish translation is complete, and its wrong texts are corrected ([#3](https://github.com/alberti42/The-Old-VPN-App/pull/3), by [@yoandysse](https://github.com/yoandysse)).
 - The app keeps the comments, the blank lines and the order of the lines in a configuration when you import, edit or export it, or update its keys. Before, it removed the comments. When a value changes, it rewrites only the lines of that value. If only comments change, an active tunnel keeps running.
 - When several tunnels start or stop at the same moment, the extension no longer risks a crash that disconnects all of them. The tunnels shared data in the Go bridge without a lock, and wrote their log through an object that could be gone.
 - Texts that this fork added, and that are not translated, appear in English instead of as internal names such as `tunnelInterfaceDNSMatchDomains`.
