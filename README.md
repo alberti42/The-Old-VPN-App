@@ -7,7 +7,7 @@
 This is a continuation of [wireguard-apple](https://git.zx2c4.com/wireguard-apple), the WireGuard app for macOS. The last upstream commit is from 2023-02-15 (version 1.0.16, tag `1.0.16-27`). Since then, several people have written fixes and new features for it. This fork brings their work together and continues from there: split DNS, several tunnels at once, tunnels inside another VPN. See [Contributors](#contributors).
 
 > [!TIP]
-> ### [⬇ Download the latest version for the Mac](https://github.com/alberti42/The-Old-VPN-App/releases/latest/download/The-Old-VPN-App.zip)
+> ⬇ **To download the latest release for macOS, click on this [link](https://github.com/alberti42/The-Old-VPN-App/releases/latest/download/The-Old-VPN-App.zip).**
 >
 > For macOS 12 or later, on Macs with Apple silicon or Intel.
 >
