@@ -97,11 +97,24 @@ AllowedIPs = 192.0.2.0/24, 198.51.100.0/24
 Endpoint = vpn.example.com:51820
 ```
 
-The official WireGuard apps, `wg-quick` and earlier versions of this fork reject files that contain `DNSMatchDomains`. To export files that they accept, select **Comment out settings that the official WireGuard rejects** in the export dialog.
+The official WireGuard apps, `wg-quick` and earlier versions of this fork reject files that contain `DNSMatchDomains` or a `[Tunnel]` section. To export files that they accept, select **Comment out settings that the official WireGuard rejects** in the export dialog.
 
 ### VPNs with a firewall, such as NordVPN
 
 NordVPN's firewall blocks all traffic except through its own tunnel, and allows DNS only through it. Your tunnel then completes its handshake, but everything it carries is dropped, DNS included. To fix this, add an exception to NordVPN's firewall: a few rules that allow the traffic between your Mac and your organization's networks. The page ["Using a tunnel next to a VPN with a firewall"](docs/firewall-exception.md) explains how to write the rules, and how to install them with a script that loads them again at every start of the Mac.
+
+## Servers that issue a new configuration for each session
+
+Some servers, for example eduVPN servers with a short session limit, accept a configuration only for some hours. To renew the tunnel, copy a complete new configuration from the same server and click **Update keys from clipboard** in the tunnel's view. The tunnel takes the private key, the preshared keys and the addresses, and keeps all other settings.
+
+To open the server's web page from the tunnel's view, add its address in a `[Tunnel]` section. This section holds the settings that only The Old VPN App uses to manage the tunnel. The button **Get new configuration…** then opens it in the browser:
+
+```
+[Tunnel]
+RenewalURL = https://vpn.example.com/
+```
+
+The address must start with `https://`, without a user name and without `#`.
 
 ## Comparison with other macOS clients
 

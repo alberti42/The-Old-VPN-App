@@ -9,7 +9,7 @@
 
 // Tunnels list UI
 
-"tunnelsListTitle" = "ਵਾਇਰਗਾਰਡ";
+"tunnelsListTitle" = "The Old VPN App";
 "tunnelsListSettingsButtonTitle" = "ਸੈਟਿੰਗਾਂ";
 "tunnelsListCenteredAddTunnelButtonTitle" = "ਟਨਲ ਜੋੜੋ";
 "tunnelsListSwipeDeleteButtonTitle" = "ਹਟਾਓ";
@@ -203,7 +203,7 @@
 "settingsViewTitle" = "ਸੈਟਿੰਗਾਂ";
 
 "settingsSectionTitleAbout" = "ਇਸ ਬਾਰੇ";
-"settingsVersionKeyWireGuardForIOS" = "iOS ਲਈ ਵਾਇਰਗਾਰਡ";
+"settingsVersionKeyWireGuardForIOS" = "The Old VPN App";
 "settingsVersionKeyWireGuardGoBackend" = "ਵਾਇਰਗਾਰਡ ਗੋ ਬੈਕਐਂਡ";
 
 "settingsSectionTitleExportConfigurations" = "ਸੰਰਚਨਾ ਬਰਾਮਦ ਕਰੋ";

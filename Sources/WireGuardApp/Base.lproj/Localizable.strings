@@ -9,7 +9,7 @@
 
 // Tunnels list UI
 
-"tunnelsListTitle" = "WireGuard";
+"tunnelsListTitle" = "The Old VPN App";
 "tunnelsListSettingsButtonTitle" = "Settings";
 "tunnelsListCenteredAddTunnelButtonTitle" = "Add a tunnel";
 "tunnelsListSwipeDeleteButtonTitle" = "Delete";
@@ -84,6 +84,7 @@
 "tunnelInterfaceMTU" = "MTU";
 "tunnelInterfaceDNS" = "DNS servers";
 "tunnelInterfaceDNSMatchDomains" = "DNS match domains";
+"tunnelInterfaceRenewalURL" = "Renewal page";
 "tunnelInterfaceStatus" = "Status";
 
 "tunnelSectionTitlePeer" = "Peer";
@@ -136,6 +137,15 @@
 "deletePeerConfirmationAlertButtonTitle" = "Delete";
 "deletePeerConfirmationAlertMessage" = "Delete this peer?";
 
+"openRenewalPageButtonTitle" = "Get new configuration…";
+"updateKeysButtonTitle" = "Update keys from clipboard";
+"alertUpdateKeysDoneTitle" = "Keys updated";
+"alertUpdateKeysDoneMessage" = "The private key, the preshared key and the addresses were updated. The clipboard no longer contains them.";
+"alertUpdateKeysFailedTitle" = "Keys not updated";
+"alertUpdateKeysNotAConfigurationMessage" = "Copy the complete new configuration, from [Interface] to the last line, and try again.";
+"alertUpdateKeysDifferentServerMessage" = "The configuration in the clipboard is for a different server: the public keys of the peers do not match. Import it as a new tunnel.";
+"alertUpdateKeysSameKeysMessage" = "The configuration in the clipboard has the private key that this tunnel already uses.";
+
 "deleteTunnelButtonTitle" = "Delete tunnel";
 "deleteTunnelConfirmationAlertButtonTitle" = "Delete";
 "deleteTunnelConfirmationAlertMessage" = "Delete this tunnel?";
@@ -177,6 +187,7 @@
 "alertInvalidInterfaceMessagePrivateKeyInvalid" = "Interface’s private key must be a 32-byte key in base64 encoding";
 "alertInvalidInterfaceMessageAddressInvalid" = "Interface addresses must be a list of comma-separated IP addresses, optionally in CIDR notation";
 "alertInvalidInterfaceMessageListenPortInvalid" = "Interface’s listen port must be between 0 and 65535, or unspecified";
+"alertInvalidInterfaceMessageRenewalURLInvalid" = "The renewal page must be a web address that starts with https://, without a user name and without ‘#’";
 "alertInvalidInterfaceMessageMTUInvalid" = "Interface’s MTU must be between 576 and 65535, or unspecified";
 "alertInvalidInterfaceMessageDNSInvalid" = "Interface’s DNS servers must be a list of comma-separated IP addresses";
 
@@ -215,7 +226,7 @@
 "settingsViewTitle" = "Settings";
 
 "settingsSectionTitleAbout" = "About";
-"settingsVersionKeyWireGuardForIOS" = "WireGuard for iOS";
+"settingsVersionKeyWireGuardForIOS" = "The Old VPN App";
 "settingsVersionKeyWireGuardGoBackend" = "WireGuard Go Backend";
 
 "settingsSectionTitleExportConfigurations" = "Export configurations";
@@ -374,7 +385,7 @@
 "macNameFieldExportZip" = "Export tunnels to:";
 "macSheetButtonExportZip" = "Save";
 "macExportCommentOutForkKeys" = "Comment out settings that the official WireGuard rejects";
-"macExportCommentOutForkKeysTooltip" = "The official WireGuard apps and wg-quick reject files that contain DNSMatchDomains. Without it, all DNS queries go to the tunnel's DNS servers.";
+"macExportCommentOutForkKeysTooltip" = "The official WireGuard apps and wg-quick reject files that contain DNSMatchDomains or a [Tunnel] section. Without DNSMatchDomains, all DNS queries go to the tunnel's DNS servers.";
 
 "macButtonDeleteTunnels (%d)" = "Delete %d tunnels";
 
@@ -408,6 +419,10 @@
 "macAlertListenPortInvalid (%@)" = "Listen port ‘%@’ is invalid.";
 "macAlertAddressInvalid (%@)" = "Address ‘%@’ is invalid.";
 "macAlertDNSInvalid (%@)" = "DNS ‘%@’ is invalid.";
+"macAlertMultipleTunnelSections" = "Configuration must have only one ‘Tunnel’ section.";
+"macAlertUnrecognizedTunnelKey (%@)" = "Tunnel section contains unrecognized key ‘%@’";
+"macAlertInfoUnrecognizedTunnelKey" = "Valid key is: ‘RenewalURL’.";
+"macAlertRenewalURLInvalid (%@)" = "Renewal page ‘%@’ is invalid.";
 "macAlertMTUInvalid (%@)" = "MTU ‘%@’ is invalid.";
 "macAlertDNSMatchDomainsWithoutServerTitle" = "DNSMatchDomains has no effect without a DNS server";
 "macAlertDNSMatchDomainsWithoutServerMessage" = "The tunnel is saved. To resolve these domains through the tunnel, add the address of a DNS server to the tunnel's DNS entry, e.g.: 'DNS = 10.0.0.53'";
@@ -453,6 +468,8 @@
 // Mac tooltip
 
 "macToolTipEditTunnel" = "Edit tunnel (⌘E)";
+"macToolTipOpenRenewalPage (%@)" = "Open %@ in the browser";
+"macToolTipUpdateKeys" = "Copy the complete new configuration from the same server first. Updates the private key, the preshared key and the addresses, and keeps all other settings.";
 "macToolTipToggleStatus" = "Toggle status (⌘T)";
 
 // Mac log view

@@ -9,7 +9,7 @@
 
 // Tunnels list UI
 
-"tunnelsListTitle" = "WireGuard";
+"tunnelsListTitle" = "The Old VPN App";
 "tunnelsListSettingsButtonTitle" = "Nastavitve";
 "tunnelsListCenteredAddTunnelButtonTitle" = "Dodaj tunel";
 "tunnelsListSwipeDeleteButtonTitle" = "Izbriši";
@@ -203,7 +203,7 @@
 "settingsViewTitle" = "Nastavitve";
 
 "settingsSectionTitleAbout" = "O programu";
-"settingsVersionKeyWireGuardForIOS" = "WireGuard za iOS";
+"settingsVersionKeyWireGuardForIOS" = "The Old VPN App";
 "settingsVersionKeyWireGuardGoBackend" = "Verzija wireguard-go";
 
 "settingsSectionTitleExportConfigurations" = "Izvozi konfiguracije";

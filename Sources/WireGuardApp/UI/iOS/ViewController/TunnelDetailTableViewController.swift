@@ -10,12 +10,13 @@ class TunnelDetailTableViewController: UITableViewController {
         case interface
         case peer(index: Int, peer: TunnelViewModel.PeerData)
         case onDemand
+        case updateKeys
         case delete
     }
 
     static let interfaceFields: [TunnelViewModel.InterfaceField] = [
         .name, .publicKey, .addresses,
-        .listenPort, .mtu, .dns, .dnsMatchDomains
+        .listenPort, .mtu, .dns, .dnsMatchDomains, .renewalURL
     ]
 
     static let peerFields: [TunnelViewModel.PeerField] = [
@@ -33,6 +34,7 @@ class TunnelDetailTableViewController: UITableViewController {
     var tunnelViewModel: TunnelViewModel
     var onDemandViewModel: ActivateOnDemandViewModel
 
+    private var renewalURL: URL?
     private var sections = [Section]()
     private var interfaceFieldIsVisible = [Bool]()
     private var peerFieldIsVisible = [[Bool]]()
@@ -44,7 +46,9 @@ class TunnelDetailTableViewController: UITableViewController {
     init(tunnelsManager: TunnelsManager, tunnel: TunnelContainer) {
         self.tunnelsManager = tunnelsManager
         self.tunnel = tunnel
-        tunnelViewModel = TunnelViewModel(tunnelConfiguration: tunnel.tunnelConfiguration)
+        let tunnelConfiguration = tunnel.tunnelConfiguration
+        tunnelViewModel = TunnelViewModel(tunnelConfiguration: tunnelConfiguration)
+        renewalURL = tunnelConfiguration?.renewalURL
         onDemandViewModel = ActivateOnDemandViewModel(tunnel: tunnel)
         super.init(style: .grouped)
         loadSections()
@@ -80,8 +84,6 @@ class TunnelDetailTableViewController: UITableViewController {
         tableView.register(KeyValueCell.self)
         tableView.register(ButtonCell.self)
         tableView.register(ChevronCell.self)
-
-        restorationIdentifier = "TunnelDetailVC:\(tunnel.name)"
     }
 
     private func loadSections() {
@@ -92,6 +94,7 @@ class TunnelDetailTableViewController: UITableViewController {
             sections.append(.peer(index: index, peer: peer))
         }
         sections.append(.onDemand)
+        sections.append(.updateKeys)
         sections.append(.delete)
     }
 
@@ -258,12 +261,13 @@ class TunnelDetailTableViewController: UITableViewController {
 
 extension TunnelDetailTableViewController: TunnelEditTableViewControllerDelegate {
     func tunnelSaved(tunnel: TunnelContainer) {
-        tunnelViewModel = TunnelViewModel(tunnelConfiguration: tunnel.tunnelConfiguration)
+        let tunnelConfiguration = tunnel.tunnelConfiguration
+        tunnelViewModel = TunnelViewModel(tunnelConfiguration: tunnelConfiguration)
+        renewalURL = tunnelConfiguration?.renewalURL
         onDemandViewModel = ActivateOnDemandViewModel(tunnel: tunnel)
         loadSections()
         loadVisibleFields()
         title = tunnel.name
-        restorationIdentifier = "TunnelDetailVC:\(tunnel.name)"
         tableView.reloadData()
     }
     func tunnelEditingCancelled() {
@@ -286,6 +290,8 @@ extension TunnelDetailTableViewController {
             return peerFieldIsVisible[peerIndex].filter { $0 }.count
         case .onDemand:
             return onDemandViewModel.isWiFiInterfaceEnabled ? 2 : 1
+        case .updateKeys:
+            return renewalURL != nil ? 2 : 1
         case .delete:
             return 1
         }
@@ -301,7 +307,7 @@ extension TunnelDetailTableViewController {
             return tr("tunnelSectionTitlePeer")
         case .onDemand:
             return tr("tunnelSectionTitleOnDemand")
-        case .delete:
+        case .updateKeys, .delete:
             return nil
         }
     }
@@ -316,6 +322,8 @@ extension TunnelDetailTableViewController {
             return peerCell(for: tableView, at: indexPath, with: peer, peerIndex: index)
         case .onDemand:
             return onDemandCell(for: tableView, at: indexPath)
+        case .updateKeys:
+            return updateKeysCell(for: tableView, at: indexPath)
         case .delete:
             return deleteConfigurationCell(for: tableView, at: indexPath)
         }
@@ -450,6 +458,52 @@ extension TunnelDetailTableViewController {
                 cell.detailMessage = onDemandViewModel.localizedSSIDDescription
                 return cell
             }
+        }
+    }
+
+    private func updateKeysCell(for tableView: UITableView, at indexPath: IndexPath) -> UITableViewCell {
+        let cell: ButtonCell = tableView.dequeueReusableCell(for: indexPath)
+        cell.hasDestructiveAction = false
+        if let renewalURL = renewalURL, indexPath.row == 0 {
+            cell.buttonText = tr("openRenewalPageButtonTitle")
+            cell.onTapped = { UIApplication.shared.open(renewalURL) }
+            return cell
+        }
+        cell.buttonText = tr("updateKeysButtonTitle")
+        cell.onTapped = { [weak self] in
+            self?.updateKeysFromClipboard()
+        }
+        return cell
+    }
+
+    /// Takes the keys and addresses from the configuration in the clipboard,
+    /// and clears the clipboard once they are saved, because it holds the
+    /// private key. An active tunnel restarts with the new keys.
+    private func updateKeysFromClipboard() {
+        let updatedConfiguration: TunnelConfiguration
+        let pasteboardChangeCount = UIPasteboard.general.changeCount
+        do {
+            guard let tunnelConfiguration = tunnel.tunnelConfiguration, let text = UIPasteboard.general.string else {
+                throw UpdateKeysError.notAConfiguration
+            }
+            updatedConfiguration = try tunnelConfiguration.updatingKeys(fromWgQuickConfig: text)
+        } catch {
+            if let error = error as? WireGuardAppError {
+                ErrorPresenter.showErrorAlert(error: error, from: self)
+            }
+            return
+        }
+        tunnelsManager.modify(tunnel: tunnel, tunnelConfiguration: updatedConfiguration, onDemandOption: tunnel.onDemandOption) { [weak self] error in
+            guard let self = self else { return }
+            if let error = error {
+                ErrorPresenter.showErrorAlert(error: error, from: self)
+                return
+            }
+            if UIPasteboard.general.changeCount == pasteboardChangeCount {
+                UIPasteboard.general.items = []
+            }
+            self.tunnelSaved(tunnel: self.tunnel)
+            ErrorPresenter.showErrorAlert(title: tr("alertUpdateKeysDoneTitle"), message: tr("alertUpdateKeysDoneMessage"), from: self)
         }
     }
 

@@ -312,6 +312,11 @@ static bool is_valid_endpoint(string_span_t s)
 	return false;
 }
 
+static bool is_valid_renewal_url(string_span_t s)
+{
+	return s.len > 8 && is_caseless_same((string_span_t){ s.s, 8 }, "https://");
+}
+
 static bool is_valid_network(string_span_t s)
 {
 	for (size_t i = 0; i < s.len; ++i) {
@@ -359,6 +364,9 @@ enum field {
 	Endpoint,
 	PersistentKeepalive,
 
+	TunnelSection,
+	RenewalURL,
+
 	Invalid
 };
 
@@ -366,8 +374,10 @@ static enum field section_for_field(enum field t)
 {
 	if (t > InterfaceSection && t < PeerSection)
 		return InterfaceSection;
-	if (t > PeerSection && t < Invalid)
+	if (t > PeerSection && t < TunnelSection)
 		return PeerSection;
+	if (t > TunnelSection && t < Invalid)
+		return TunnelSection;
 	return Invalid;
 }
 
@@ -380,6 +390,7 @@ static enum field get_field(string_span_t s)
 	check_enum(DNS);
     check_enum(DNSMatchDomains);
 	check_enum(MTU);
+	check_enum(RenewalURL);
 	check_enum(PublicKey);
 	check_enum(PresharedKey);
 	check_enum(AllowedIPs);
@@ -404,6 +415,8 @@ static enum field get_sectiontype(string_span_t s)
 		return PeerSection;
 	if (is_caseless_same(s, "[Interface]"))
 		return InterfaceSection;
+	if (is_caseless_same(s, "[Tunnel]"))
+		return TunnelSection;
 	return Invalid;
 }
 
@@ -529,6 +542,9 @@ static void highlight_value(struct highlight_span_array *ret, const string_span_
 		break;
 	case MTU:
 		append_highlight_span(ret, parent.s, s, is_valid_mtu(s) ? HighlightMTU : HighlightError);
+		break;
+	case RenewalURL:
+		append_highlight_span(ret, parent.s, s, is_valid_renewal_url(s) ? HighlightHost : HighlightError);
 		break;
 #ifndef MOBILE_WGQUICK_SUBSET
 	case SaveConfig:

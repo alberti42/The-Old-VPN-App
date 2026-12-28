@@ -79,7 +79,7 @@ extension TunnelConfiguration {
         interfaceConfiguration?.mtu = base?.interface.mtu
 
         if let interfaceConfiguration = interfaceConfiguration {
-            self.init(name: base?.name, interface: interfaceConfiguration, peers: peerConfigurations)
+            self.init(name: base?.name, interface: interfaceConfiguration, peers: peerConfigurations, renewalURL: base?.renewalURL)
         } else {
             throw ParseError.noInterface
         }

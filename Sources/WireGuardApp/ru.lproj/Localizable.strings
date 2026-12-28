@@ -9,7 +9,7 @@
 
 // Tunnels list UI
 
-"tunnelsListTitle" = "WireGuard";
+"tunnelsListTitle" = "The Old VPN App";
 "tunnelsListSettingsButtonTitle" = "Настройки";
 "tunnelsListCenteredAddTunnelButtonTitle" = "Добавить туннель";
 "tunnelsListSwipeDeleteButtonTitle" = "Удалить";
@@ -203,7 +203,7 @@
 "settingsViewTitle" = "Настройки";
 
 "settingsSectionTitleAbout" = "О программе";
-"settingsVersionKeyWireGuardForIOS" = "WireGuard для iOS";
+"settingsVersionKeyWireGuardForIOS" = "The Old VPN App";
 "settingsVersionKeyWireGuardGoBackend" = "Бэкенд WireGuard";
 
 "settingsSectionTitleExportConfigurations" = "Экспорт конфигураций";

@@ -8,6 +8,7 @@ extension TunnelConfiguration {
     enum ParserState {
         case inInterfaceSection
         case inPeerSection
+        case inTunnelSection
         case notInASection
     }
 
@@ -31,6 +32,9 @@ extension TunnelConfiguration {
         case peerHasInvalidTransferBytes(String)
         case peerHasInvalidLastHandshakeTime(String)
         case peerHasUnrecognizedKey(String)
+        case multipleTunnelSections
+        case tunnelHasInvalidRenewalURL(String)
+        case tunnelHasUnrecognizedKey(String)
         case multiplePeersWithSamePublicKey
         case multipleEntriesForKey(String)
     }
@@ -38,6 +42,8 @@ extension TunnelConfiguration {
     convenience init(fromWgQuickConfig wgQuickConfig: String, called name: String? = nil) throws {
         var interfaceConfiguration: InterfaceConfiguration?
         var peerConfigurations = [PeerConfiguration]()
+        var hasTunnelSection = false
+        var renewalURL: URL?
 
         let lines = wgQuickConfig.split { $0.isNewline }
 
@@ -61,6 +67,11 @@ extension TunnelConfiguration {
                     let keyWithCase = trimmedLine[..<equalsIndex].trimmingCharacters(in: .whitespacesAndNewlines)
                     let key = keyWithCase.lowercased()
                     let value = trimmedLine[trimmedLine.index(equalsIndex, offsetBy: 1)...].trimmingCharacters(in: .whitespacesAndNewlines)
+                    // A "#" inside the address starts a comment and would cut the address short.
+                    if key == "renewalurl", let commentStart = line.firstIndex(of: "#"), commentStart > line.startIndex,
+                       !line[line.index(before: commentStart)].isWhitespace {
+                        throw ParseError.tunnelHasInvalidRenewalURL(line[line.index(after: line.firstIndex(of: "=")!)...].trimmingCharacters(in: .whitespacesAndNewlines))
+                    }
                     let keysWithMultipleEntriesAllowed: Set<String> = ["address", "allowedips", "dns", "dnsmatchdomains"]
                     if let presentValue = attributes[key] {
                         if keysWithMultipleEntriesAllowed.contains(key) {
@@ -73,6 +84,7 @@ extension TunnelConfiguration {
                     }
                     let interfaceSectionKeys: Set<String> = ["privatekey", "listenport", "address", "dns", "dnsmatchdomains", "mtu"]
                     let peerSectionKeys: Set<String> = ["publickey", "presharedkey", "allowedips", "endpoint", "persistentkeepalive"]
+                    let tunnelSectionKeys: Set<String> = ["renewalurl"]
                     if parserState == .inInterfaceSection {
                         guard interfaceSectionKeys.contains(key) else {
                             throw ParseError.interfaceHasUnrecognizedKey(keyWithCase)
@@ -81,15 +93,19 @@ extension TunnelConfiguration {
                         guard peerSectionKeys.contains(key) else {
                             throw ParseError.peerHasUnrecognizedKey(keyWithCase)
                         }
+                    } else if parserState == .inTunnelSection {
+                        guard tunnelSectionKeys.contains(key) else {
+                            throw ParseError.tunnelHasUnrecognizedKey(keyWithCase)
+                        }
                     }
-                } else if lowercasedLine != "[interface]" && lowercasedLine != "[peer]" {
+                } else if lowercasedLine != "[interface]" && lowercasedLine != "[peer]" && lowercasedLine != "[tunnel]" {
                     throw ParseError.invalidLine(line)
                 }
             }
 
             let isLastLine = lineIndex == lines.count - 1
 
-            if isLastLine || lowercasedLine == "[interface]" || lowercasedLine == "[peer]" {
+            if isLastLine || lowercasedLine == "[interface]" || lowercasedLine == "[peer]" || lowercasedLine == "[tunnel]" {
                 // Previous section has ended; process the attributes collected so far
                 if parserState == .inInterfaceSection {
                     let interface = try TunnelConfiguration.collate(interfaceAttributes: attributes)
@@ -98,6 +114,8 @@ extension TunnelConfiguration {
                 } else if parserState == .inPeerSection {
                     let peer = try TunnelConfiguration.collate(peerAttributes: attributes)
                     peerConfigurations.append(peer)
+                } else if parserState == .inTunnelSection {
+                    renewalURL = try TunnelConfiguration.collate(tunnelAttributes: attributes)
                 }
             }
 
@@ -106,6 +124,11 @@ extension TunnelConfiguration {
                 attributes.removeAll()
             } else if lowercasedLine == "[peer]" {
                 parserState = .inPeerSection
+                attributes.removeAll()
+            } else if lowercasedLine == "[tunnel]" {
+                guard !hasTunnelSection else { throw ParseError.multipleTunnelSections }
+                hasTunnelSection = true
+                parserState = .inTunnelSection
                 attributes.removeAll()
             }
         }
@@ -117,7 +140,7 @@ extension TunnelConfiguration {
         }
 
         if let interfaceConfiguration = interfaceConfiguration {
-            self.init(name: name, interface: interfaceConfiguration, peers: peerConfigurations)
+            self.init(name: name, interface: interfaceConfiguration, peers: peerConfigurations, renewalURL: renewalURL)
         } else {
             throw ParseError.noInterface
         }
@@ -126,7 +149,15 @@ extension TunnelConfiguration {
     /// - Parameter commentingOutForkKeys: comment out the keys that the official
     ///   WireGuard apps and wg-quick(8) reject, below a line that explains them.
     func asWgQuickConfig(commentingOutForkKeys: Bool = false) -> String {
-        var output = "[Interface]\n"
+        var output = ""
+        if let renewalURL = renewalURL {
+            let prefix = commentingOutForkKeys ? "# " : ""
+            if commentingOutForkKeys {
+                output.append("# The Old VPN App only: the web page where you get a new configuration.\n")
+            }
+            output.append("\(prefix)[Tunnel]\n\(prefix)RenewalURL = \(renewalURL.absoluteString)\n\n")
+        }
+        output.append("[Interface]\n")
         output.append("PrivateKey = \(interface.privateKey.base64Key)\n")
         if let listenPort = interface.listenPort {
             output.append("ListenPort = \(listenPort)\n")
@@ -221,6 +252,26 @@ extension TunnelConfiguration {
             interface.mtu = mtu
         }
         return interface
+    }
+
+    /// The `[Tunnel]` section holds what only this app uses to manage the tunnel.
+    private static func collate(tunnelAttributes attributes: [String: String]) throws -> URL? {
+        guard let renewalURLString = attributes["renewalurl"], !renewalURLString.isEmpty else { return nil }
+        guard let renewalURL = renewalURL(from: renewalURLString) else {
+            throw ParseError.tunnelHasInvalidRenewalURL(renewalURLString)
+        }
+        return renewalURL
+    }
+
+    /// Returns the URL if the app may open it as a renewal page: only https,
+    /// because the configuration can come from someone else, without a user
+    /// name, which can disguise the host, and without "#", which starts a
+    /// comment in the configuration file.
+    static func renewalURL(from string: String) -> URL? {
+        guard !string.contains(where: { $0 == "#" || $0.isWhitespace }), let url = URL(string: string),
+              url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty,
+              url.user == nil, url.password == nil else { return nil }
+        return url
     }
 
     private static func collate(peerAttributes attributes: [String: String]) throws -> PeerConfiguration {

@@ -87,7 +87,6 @@ class TunnelsListTableViewController: UIViewController {
         super.viewDidLoad()
 
         tableState = .normal
-        restorationIdentifier = "TunnelsListVC"
     }
 
     func handleTableStateChange() {
@@ -261,7 +260,6 @@ class TunnelsListTableViewController: UIViewController {
         let tunnelDetailVC = TunnelDetailTableViewController(tunnelsManager: tunnelsManager,
                                                              tunnel: tunnel)
         let tunnelDetailNC = UINavigationController(rootViewController: tunnelDetailVC)
-        tunnelDetailNC.restorationIdentifier = "DetailNC"
         if splitViewController.isCollapsed && navController.viewControllers.count > 1 {
             navController.setViewControllers([self, tunnelDetailNC], animated: animated)
         } else {

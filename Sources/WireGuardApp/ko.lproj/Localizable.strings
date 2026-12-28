@@ -9,7 +9,7 @@
 
 // Tunnels list UI
 
-"tunnelsListTitle" = "WireGuard";
+"tunnelsListTitle" = "The Old VPN App";
 "tunnelsListSettingsButtonTitle" = "설정";
 "tunnelsListSwipeDeleteButtonTitle" = "삭제";
 "tunnelsListSelectButtonTitle" = "선택";
@@ -185,7 +185,7 @@
 "alertScanQRCodeUnreadableQRCodeMessage" = "The scanned code could not be read";
 "alertSystemErrorOnListingTunnelsTitle" = "Unable to list tunnels";
 "tunnelPeerExcludePrivateIPs" = "Exclude private IPs";
-"settingsVersionKeyWireGuardForIOS" = "WireGuard for iOS";
+"settingsVersionKeyWireGuardForIOS" = "The Old VPN App";
 "macMenuPaste" = "Paste";
 "tunnelInterfaceAddresses" = "Addresses";
 "macAlertMultipleInterfaces" = "Configuration must have only one ‘Interface’ section.";
