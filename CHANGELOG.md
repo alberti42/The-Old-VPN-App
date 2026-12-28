@@ -27,6 +27,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - A tunnel stays in the app, with its keys, when its VPN entry is deleted in System Settings. The app creates the entry again when you switch the tunnel on. Before, the app dropped the tunnel, and its next launch deleted the keys.
 
+### Changed
+
+- The keychain entries of the tunnels are called `The Old VPN App: ` plus the name of the tunnel, instead of `WireGuard Tunnel: ` plus the name. The app renames existing entries at its next launch.
+
+### Fixed
+
+- The app also deletes the keys of deleted tunnels, and replaced keys, from the keychain if it saved them under another file name, such as `WireGuard Fork.app`. Before, macOS refused to delete them, and they stayed there. The app deletes those that earlier versions left at its next launch.
+
 ## [2.2.0] - 2026-12-22
 
 ### Changed
