@@ -97,11 +97,11 @@ public class WireGuardAdapter {
     private static var claimedTunnelDevices = [String: Int32]()
     private static let claimedTunnelDevicesLock = NSLock()
 
-    /// The adapters in this process, as contexts for `wgSetLogger`, oldest
-    /// first. The Go bridge has one logger for the whole process; it calls the
-    /// last adapter of this list.
-    private static var loggerContexts = [UnsafeMutableRawPointer]()
-    private static let loggerContextsLock = NSLock()
+    /// The log handlers of the adapters in this process, oldest first. The Go
+    /// bridge has one logger for the whole process; it calls the last handler
+    /// of this list.
+    private static var logHandlers = [(adapter: ObjectIdentifier, handler: LogHandler)]()
+    private static let logHandlersLock = NSLock()
 
     /// The utun file descriptor claimed by this adapter, if any.
     private var claimedTunnelFileDescriptor: Int32?
@@ -548,40 +548,32 @@ public class WireGuardAdapter {
 
     /// Setup WireGuard log handler.
     private func setupLogHandler() {
-        Self.loggerContextsLock.lock()
-        defer { Self.loggerContextsLock.unlock() }
-        let context = Unmanaged.passUnretained(self).toOpaque()
-        Self.loggerContexts.append(context)
-        Self.setLogger(context: context)
+        Self.logHandlersLock.lock()
+        Self.logHandlers.append((adapter: ObjectIdentifier(self), handler: logHandler))
+        Self.logHandlersLock.unlock()
+        Self.setLoggerOnce
     }
 
     /// Remove this adapter from the WireGuard log handler. If other adapters
     /// remain in the process, the Go bridge logs through the last of them.
     private func removeLogHandler() {
-        Self.loggerContextsLock.lock()
-        defer { Self.loggerContextsLock.unlock() }
-        let context = Unmanaged.passUnretained(self).toOpaque()
-        Self.loggerContexts.removeAll { $0 == context }
-        if let remaining = Self.loggerContexts.last {
-            Self.setLogger(context: remaining)
-        } else {
-            wgSetLogger(nil, nil)
-        }
+        Self.logHandlersLock.lock()
+        defer { Self.logHandlersLock.unlock() }
+        Self.logHandlers.removeAll { $0.adapter == ObjectIdentifier(self) }
     }
 
-    /// Make the Go bridge log through the adapter that `context` points to.
-    private class func setLogger(context: UnsafeMutableRawPointer) {
-        wgSetLogger(context) { context, logLevel, message in
-            guard let context = context, let message = message else { return }
+    /// Makes the Go bridge log through the last adapter of the process. It gets
+    /// no pointer to an adapter, because the devices of other tunnels can log
+    /// while an adapter is deallocated.
+    private static let setLoggerOnce: Void = wgSetLogger(nil) { _, logLevel, message in
+        guard let message = message else { return }
 
-            let unretainedSelf = Unmanaged<WireGuardAdapter>.fromOpaque(context)
-                .takeUnretainedValue()
+        WireGuardAdapter.logHandlersLock.lock()
+        let handler = WireGuardAdapter.logHandlers.last?.handler
+        WireGuardAdapter.logHandlersLock.unlock()
 
-            let swiftString = String(cString: message).trimmingCharacters(in: .newlines)
-            let tunnelLogLevel = WireGuardLogLevel(rawValue: logLevel) ?? .verbose
-
-            unretainedSelf.logHandler(tunnelLogLevel, swiftString)
-        }
+        let swiftString = String(cString: message).trimmingCharacters(in: .newlines)
+        handler?(WireGuardLogLevel(rawValue: logLevel) ?? .verbose, swiftString)
     }
 
     /// Set network tunnel configuration.

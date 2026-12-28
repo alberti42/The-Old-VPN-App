@@ -21,6 +21,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"time"
 	"unsafe"
 
@@ -55,7 +56,39 @@ type tunnelHandle struct {
 	*device.Logger
 }
 
+// On macOS, several tunnels run in one process and call the exported functions
+// from different threads.
+var tunnelHandlesLock sync.Mutex
 var tunnelHandles = make(map[int32]tunnelHandle)
+
+// addTunnel returns the handle of the tunnel, or -1 if there is none left.
+func addTunnel(tunnel tunnelHandle) int32 {
+	tunnelHandlesLock.Lock()
+	defer tunnelHandlesLock.Unlock()
+	for i := int32(0); i < math.MaxInt32; i++ {
+		if _, exists := tunnelHandles[i]; !exists {
+			tunnelHandles[i] = tunnel
+			return i
+		}
+	}
+	return -1
+}
+
+func findTunnel(handle int32) (tunnelHandle, bool) {
+	tunnelHandlesLock.Lock()
+	defer tunnelHandlesLock.Unlock()
+	tunnel, ok := tunnelHandles[handle]
+	return tunnel, ok
+}
+
+// removeTunnel returns the tunnel only to the first of several callers.
+func removeTunnel(handle int32) (tunnelHandle, bool) {
+	tunnelHandlesLock.Lock()
+	defer tunnelHandlesLock.Unlock()
+	tunnel, ok := tunnelHandles[handle]
+	delete(tunnelHandles, handle)
+	return tunnel, ok
+}
 
 func init() {
 	signals := make(chan os.Signal)
@@ -102,7 +135,7 @@ func wgTurnOn(settings *C.char, tunFd int32) int32 {
 	tun, err := tun.CreateTUNFromFile(os.NewFile(uintptr(dupTunFd), "/dev/tun"), 0)
 	if err != nil {
 		logger.Errorf("Unable to create new tun device from fd: %v", err)
-		unix.Close(dupTunFd)
+		// CreateTUNFromFile has closed dupTunFd.
 		return -1
 	}
 	ownIfName, err := tun.Name()
@@ -122,33 +155,25 @@ func wgTurnOn(settings *C.char, tunFd int32) int32 {
 	dev.Up()
 	logger.Verbosef("Device started")
 
-	var i int32
-	for i = 0; i < math.MaxInt32; i++ {
-		if _, exists := tunnelHandles[i]; !exists {
-			break
-		}
-	}
-	if i == math.MaxInt32 {
+	handle := addTunnel(tunnelHandle{dev, logger})
+	if handle == -1 {
 		dev.Close() // also closes the tun device, and with it dupTunFd
-		return -1
 	}
-	tunnelHandles[i] = tunnelHandle{dev, logger}
-	return i
+	return handle
 }
 
 //export wgTurnOff
 func wgTurnOff(tunnelHandle int32) {
-	dev, ok := tunnelHandles[tunnelHandle]
+	dev, ok := removeTunnel(tunnelHandle)
 	if !ok {
 		return
 	}
-	delete(tunnelHandles, tunnelHandle)
 	dev.Close()
 }
 
 //export wgSetConfig
 func wgSetConfig(tunnelHandle int32, settings *C.char) int64 {
-	dev, ok := tunnelHandles[tunnelHandle]
+	dev, ok := findTunnel(tunnelHandle)
 	if !ok {
 		return 0
 	}
@@ -165,7 +190,7 @@ func wgSetConfig(tunnelHandle int32, settings *C.char) int64 {
 
 //export wgGetConfig
 func wgGetConfig(tunnelHandle int32) *C.char {
-	device, ok := tunnelHandles[tunnelHandle]
+	device, ok := findTunnel(tunnelHandle)
 	if !ok {
 		return nil
 	}
@@ -178,7 +203,7 @@ func wgGetConfig(tunnelHandle int32) *C.char {
 
 //export wgBumpSockets
 func wgBumpSockets(tunnelHandle int32) {
-	dev, ok := tunnelHandles[tunnelHandle]
+	dev, ok := findTunnel(tunnelHandle)
 	if !ok {
 		return
 	}
@@ -198,7 +223,7 @@ func wgBumpSockets(tunnelHandle int32) {
 
 //export wgDisableSomeRoamingForBrokenMobileSemantics
 func wgDisableSomeRoamingForBrokenMobileSemantics(tunnelHandle int32) {
-	dev, ok := tunnelHandles[tunnelHandle]
+	dev, ok := findTunnel(tunnelHandle)
 	if !ok {
 		return
 	}

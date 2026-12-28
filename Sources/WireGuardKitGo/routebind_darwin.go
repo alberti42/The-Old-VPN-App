@@ -43,13 +43,16 @@ type boundSocket struct {
 }
 
 type RouteBind struct {
-	mu       sync.Mutex
-	ipv4     *boundSocket
-	ipv6     *boundSocket
+	mu        sync.Mutex
+	ipv4      *boundSocket
+	ipv6      *boundSocket
 	ownIfName string // this tunnel's own utun interface
-	logger   *device.Logger
-	rtmSeq   int32
+	logger    *device.Logger
 }
+
+// The kernel sends the reply to a route lookup to every routing socket. All
+// tunnels of the process have the same pid, so they share the sequence number.
+var rtmSeq int32
 
 var _ conn.Bind = (*RouteBind)(nil)
 
@@ -181,7 +184,11 @@ func (bind *RouteBind) follow(s *boundSocket, dst netip.Addr) {
 		want = 0
 	}
 	if want != 0 {
-		if own, err := net.InterfaceByName(bind.ownIfName); err == nil && own.Index == want {
+		own, err := net.InterfaceByName(bind.ownIfName)
+		if err != nil {
+			bind.logger.Errorf("RouteBind: lookup of the tunnel's own interface failed: %v", err)
+		}
+		if err != nil || own.Index == want {
 			want = 0 // never send the tunnel's packets into itself
 		}
 	}
@@ -240,7 +247,7 @@ func (bind *RouteBind) routeIfIndex(dst netip.Addr) (int, error) {
 		copy(sa[8:24], a[:])
 	}
 
-	seq := atomic.AddInt32(&bind.rtmSeq, 1)
+	seq := atomic.AddInt32(&rtmSeq, 1)
 	hdrLen := int(unsafe.Sizeof(unix.RtMsghdr{}))
 	msg := make([]byte, hdrLen+len(sa))
 	hdr := (*unix.RtMsghdr)(unsafe.Pointer(&msg[0]))
