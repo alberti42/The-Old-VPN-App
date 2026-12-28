@@ -94,9 +94,9 @@ extension ManageTunnelsRootViewController: TunnelsListTableViewControllerDelegat
                 self.tunnelDetailVC = nil
             }
         } else if tunnelIndices.count > 1 {
-            let multiSelectionVC = tunnelDetailContentVC as? ButtonedDetailViewController ?? ButtonedDetailViewController()
-            multiSelectionVC.setButtonTitle(tr(format: "macButtonDeleteTunnels (%d)", tunnelIndices.count))
-            multiSelectionVC.onButtonClicked = { [weak tunnelsListVC] in
+            let multiSelectionVC = tunnelDetailContentVC as? SelectedTunnelsViewController ?? SelectedTunnelsViewController(tunnelsManager: tunnelsManager)
+            multiSelectionVC.setTunnels(tunnelIndices.map { tunnelsManager.tunnel(at: $0) })
+            multiSelectionVC.onDeleteClicked = { [weak tunnelsListVC] in
                 tunnelsListVC?.handleRemoveTunnelAction()
             }
             setTunnelDetailContentVC(multiSelectionVC)
